@@ -1,0 +1,45 @@
+"use client";
+
+import { useActionState } from "react";
+import { FormField } from "@/components/auth/form-field";
+import { FormMessage } from "@/components/auth/form-message";
+import { Button } from "@/components/ui/button";
+import { requestPasswordReset } from "@/lib/auth/actions";
+import { initialFormState } from "@/lib/auth/form-state";
+
+export function ForgotPasswordForm() {
+  const [state, action, pending] = useActionState(
+    requestPasswordReset,
+    initialFormState,
+  );
+
+  if (state.status === "success") {
+    return (
+      <div role="status">
+        <h2 className="text-xl font-medium">Check your inbox</h2>
+        <p className="mt-2 leading-relaxed text-muted-foreground">
+          If {state.email} belongs to an account, a link to set a new password
+          is on its way. It works for one hour.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form action={action} noValidate className="grid gap-6">
+      <FormField
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="email"
+        required
+        defaultValue={state.email}
+        errors={state.fieldErrors?.email}
+      />
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Sending…" : "Send reset link"}
+      </Button>
+      <FormMessage state={state} />
+    </form>
+  );
+}

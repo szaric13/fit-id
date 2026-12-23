@@ -7,8 +7,10 @@ export default function PrivacyPage() {
   return (
     <NoticePage title="Privacy policy">
       <p>
-        The full policy will be published here before accounts open. This
-        version of the site has no accounts, forms or analytics.
+        This is a development version. It stores your email, a one-way hash of
+        your password and your consent choices, and uses one cookie to keep you
+        logged in. There is no analytics. The full policy will be published here
+        before the public launch.
       </p>
     </NoticePage>
   );

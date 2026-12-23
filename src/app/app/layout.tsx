@@ -1,28 +1,49 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AccountPanel } from "@/components/app-shell/account-panel";
 import { AppSidebar } from "@/components/app-shell/app-sidebar";
-import { Badge } from "@/components/ui/badge";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { requireUser } from "@/lib/auth/user";
 
-export const metadata: Metadata = {
-  title: "App preview",
-  robots: { index: false },
-};
+export const metadata: Metadata = { robots: { index: false } };
+
+async function SignedInOnly({ children }: { children: React.ReactNode }) {
+  await requireUser();
+  return children;
+}
+
+function PageSkeleton() {
+  return (
+    <div role="status" aria-label="Loading">
+      <Skeleton className="h-14 w-64" />
+      <Skeleton className="mt-10 h-96 w-full" />
+    </div>
+  );
+}
 
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar
+        account={
+          <Suspense fallback={<Skeleton className="h-16" />}>
+            <AccountPanel />
+          </Suspense>
+        }
+      />
       <SidebarInset>
-        <header className="flex h-16 items-center justify-between border-b px-3 md:px-6">
+        <header className="flex h-16 items-center border-b px-3 md:px-6">
           <SidebarTrigger className="size-11" />
-          <Badge variant="secondary">Preview</Badge>
         </header>
         <div className="flex flex-1 flex-col px-5 py-10 md:px-10 md:py-14">
-          {children}
+          <Suspense fallback={<PageSkeleton />}>
+            <SignedInOnly>{children}</SignedInOnly>
+          </Suspense>
         </div>
       </SidebarInset>
     </SidebarProvider>

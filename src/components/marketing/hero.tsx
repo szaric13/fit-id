@@ -25,7 +25,7 @@ export function Hero() {
         </p>
         <div className="mt-9 flex flex-col gap-3 sm:flex-row">
           <Button asChild size="lg">
-            <Link href="/create-fit-id">Create your Fit ID</Link>
+            <Link href="/sign-up">Create your Fit ID</Link>
           </Button>
           <Button asChild size="lg" variant="outline">
             <Link href="#how-it-works">Explore how it works</Link>

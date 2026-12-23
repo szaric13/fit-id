@@ -7,8 +7,8 @@ export default function TermsPage() {
   return (
     <NoticePage title="Terms of use">
       <p>
-        The terms are still being written and will be published here before
-        accounts open.
+        This is a development version. The final terms are still being written
+        and will be published here before the public launch.
       </p>
     </NoticePage>
   );

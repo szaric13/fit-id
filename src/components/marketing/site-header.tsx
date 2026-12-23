@@ -21,9 +21,17 @@ export function SiteHeader() {
           ))}
         </ul>
       </nav>
-      <Button asChild className="hidden lg:inline-flex">
-        <Link href="/create-fit-id">Create your Fit ID</Link>
-      </Button>
+      <div className="hidden items-center gap-6 lg:flex">
+        <Link
+          href="/login"
+          className="text-sm underline-offset-8 hover:underline"
+        >
+          Log in
+        </Link>
+        <Button asChild>
+          <Link href="/sign-up">Create your Fit ID</Link>
+        </Button>
+      </div>
       <MobileMenu />
     </header>
   );

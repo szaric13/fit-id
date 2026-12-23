@@ -54,8 +54,13 @@ export function MobileMenu() {
             ))}
           </ul>
           <Button asChild size="lg" className="mt-8 w-full">
-            <Link href="/create-fit-id" onClick={close}>
+            <Link href="/sign-up" onClick={close}>
               Create your Fit ID
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="mt-3 w-full">
+            <Link href="/login" onClick={close}>
+              Log in
             </Link>
           </Button>
         </nav>

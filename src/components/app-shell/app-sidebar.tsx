@@ -26,7 +26,7 @@ const items = [
   })),
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ account }: { account: React.ReactNode }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
 
@@ -67,8 +67,8 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className="p-5 text-sm leading-relaxed text-muted-foreground">
-          Accounts are not open yet, so nothing here is saved.
+        <SidebarFooter className="border-t p-5 text-sm">
+          {account}
         </SidebarFooter>
       </nav>
     </Sidebar>

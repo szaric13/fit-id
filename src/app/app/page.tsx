@@ -7,7 +7,7 @@ export default function AppOverviewPage() {
     <>
       <h1 className="text-title">Overview</h1>
       <p className="text-lead mt-4 max-w-xl text-muted-foreground">
-        This is the frame of the application. Each area opens as it is built.
+        Your account is ready. Each area below opens as it is built.
       </p>
       <ul className="mt-12 border-t">
         {appSections.map(({ slug, label, icon: Icon, emptyDescription }) => (

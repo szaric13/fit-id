@@ -9,7 +9,7 @@ const questions = [
   {
     question: "Can I use FIT ID now?",
     answer:
-      "Not yet. FIT ID is in development and accounts are not open. You can look around the app preview, but it does not save anything.",
+      "Partly. FIT ID is in development. You can create an account now, and the profile, catalogs and size guidance will follow step by step.",
   },
   {
     question: "Will the suggested size always be right?",
