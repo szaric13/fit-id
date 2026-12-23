@@ -12,18 +12,29 @@
 
 **Povratak:** aplikacija je običan Node.js servis i nije vezana za Render. `render.yaml` je jedini fajl specifičan za njega.
 
-## Trenutno stanje
+## Trenutno stanje (23. decembar 2026)
 
-Aplikacija je na https://fit-id-78zv.onrender.com, na besplatnom planu. Servis `fit-id` je napravljen preko Render API-ja sa istim podešavanjima kao u `render.yaml`. Dok Supabase nije povezan, rade samo javne stranice.
+| Deo | Gde | Plan |
+|---|---|---|
+| Aplikacija | https://fit-id-78zv.onrender.com, Render, Frankfurt | besplatan |
+| Baza, nalozi, privatne slike | Supabase projekat `fit-id`, Frankfurt | besplatan |
 
-## Povezivanje sa Supabase-om
+- Servis je napravljen preko Render API-ja sa istim podešavanjima kao u `render.yaml`.
+- Sve migracije su primenjene pod istim oznakama kao u `supabase/migrations`, pa `npx supabase db push` nastavlja od sledeće nove.
+- U katalogu su samo demo proizvodi, bez majice za Try-On.
+- Prijava, mere, katalog, Smart Size, wishlist, garderoba, odjava i razdvojenost dva korisnika provereni su na javnoj adresi.
 
-1. Napravi Supabase projekat u EU i primeni migracije (`docs/AUTHENTICATION.md`).
-2. U Render-u, servis `fit-id` > Environment, upiši `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable ključ). Ugrađuju se tokom build-a, pa posle promene treba novi build.
-3. U Supabase-u postavi Site URL na `https://fit-id-78zv.onrender.com`, inače linkovi u emailovima vode na pogrešnu adresu.
-4. Proveri registraciju, email, login i logout na javnoj adresi.
+## Emailovi: šta još treba uraditi u Supabase-u
 
-**Emailovi:** bez sopstvenog SMTP servisa Supabase šalje poštu [samo članovima tvog Supabase tima, najviše 2 poruke na sat](https://supabase.com/docs/guides/auth/auth-smtp). Ti možeš da isprobaš registraciju, a drugi ljudi tek kada povežemo SMTP.
+Konektor nema pristup ovim podešavanjima, pa ih unosi vlasnik projekta.
+
+1. **Authentication > URL Configuration > Site URL:** `https://fit-id-78zv.onrender.com`. Bez toga link iz emaila vodi na `localhost`.
+2. **Authentication > SMTP:** bez sopstvenog SMTP servisa Supabase šalje poštu [samo članovima Supabase tima, najviše 2 poruke na sat](https://supabase.com/docs/guides/auth/auth-smtp). Besplatno rešenje za probu je Gmail:
+   - na Google nalogu uključi potvrdu u dva koraka i napravi App Password;
+   - Host `smtp.gmail.com`, Port `465`, Username je tvoja Gmail adresa, a Password je App Password, ne lozinka naloga;
+   - primaoci vide tvoju Gmail adresu kao pošiljaoca.
+3. **Authentication > Email Templates:** nalepi `supabase/templates/confirmation.html` (Confirm signup) i `supabase/templates/recovery.html` (Reset password). Na besplatnom planu ovo je [dostupno tek uz sopstveni SMTP](https://supabase.com/docs/guides/auth/auth-email-templates). **Bez toga promena zaboravljene lozinke ne radi**, jer naša stranica očekuje svoj oblik linka.
+4. **Authentication > Sign In / Providers > Email:** najmanja dužina lozinke 10.
 
 ## Nova verzija
 
