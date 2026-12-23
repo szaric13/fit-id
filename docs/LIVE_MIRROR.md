@@ -34,4 +34,4 @@ Stranica `/app/try-on/live`. Korisnik stane pred kameru, a nacrtana odeća prati
 - Jedna osoba u kadru. Dugačka kosa ostaje iza odeće.
 - Prvo pokretanje preuzima oko 20 MB. Posle toga pregledač čuva fajlove.
 - Obuća nije podržana.
-- Isprobano na fotografijama i snimku tri osobe u Chromium pregledaču. **Pravi telefoni i Safari još nisu isprobani.**
+- Isprobano na fotografijama i snimku tri osobe u Chromium pregledaču. Vlasnik je potvrdio da radi i na njegovom telefonu (23. decembar 2026, model nije zabeležen). **Drugi telefoni i Safari još nisu isprobani.**
