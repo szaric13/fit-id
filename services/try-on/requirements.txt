@@ -1,0 +1,11 @@
+torch>=2.6
+torchvision
+safetensors
+huggingface_hub
+pillow
+numpy
+opencv-python-headless
+tqdm
+einops
+onnxruntime
+matplotlib
