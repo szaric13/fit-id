@@ -48,3 +48,6 @@ supabase/.branches/
 /private/
 /uploads/
 /user-data/
+
+# Saved login used by the tests
+/tests/.auth/
