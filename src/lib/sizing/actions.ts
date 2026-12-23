@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/user";
 import { keysOf } from "@/lib/catalog/definitions";
@@ -130,5 +130,30 @@ export async function removeFitFeedback(
     };
   }
   refresh();
+  return { status: "success", message: "Removed." };
+}
+
+/** Removes one saved suggestion, or all of them when no id is sent. */
+export async function clearSizeHistory(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireUser();
+  const supabase = await createClient();
+  const id = formData.get("suggestionId");
+  let query = supabase
+    .from("fit_recommendations")
+    .delete()
+    .eq("user_id", user.id);
+  if (id !== null) query = query.eq("id", String(id));
+  const { error } = await query;
+  if (error) {
+    sizingError("clear history", error);
+    return {
+      status: "error",
+      message: "Nothing was removed. Try again in a moment.",
+    };
+  }
+  revalidatePath("/app", "layout");
   return { status: "success", message: "Removed." };
 }

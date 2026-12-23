@@ -1,0 +1,37 @@
+"use client";
+
+import { useActionState } from "react";
+import { Heart } from "lucide-react";
+import { FormMessage } from "@/components/forms/form-message";
+import { Button } from "@/components/ui/button";
+import { initialFormState, type FormState } from "@/lib/form-state";
+import { addToWishlist, removeFromWishlist } from "@/lib/wardrobe/actions";
+
+/** The form says what it was showing, so a stale page cannot do the reverse. */
+function toggle(previous: FormState, formData: FormData) {
+  return formData.get("saved") === "1"
+    ? removeFromWishlist(previous, formData)
+    : addToWishlist(previous, formData);
+}
+
+type WishlistButtonProps = { productId: string; saved: boolean };
+
+export function WishlistButton({ productId, saved }: WishlistButtonProps) {
+  const [state, action, pending] = useActionState(toggle, initialFormState);
+
+  return (
+    <form action={action} className="grid gap-2">
+      <input type="hidden" name="productId" value={productId} />
+      <input type="hidden" name="saved" value={saved ? "1" : "0"} />
+      <Button type="submit" variant="outline" disabled={pending}>
+        <Heart
+          strokeWidth={1.5}
+          className={saved ? "fill-current" : undefined}
+          aria-hidden
+        />
+        {saved ? "Remove from wishlist" : "Save to wishlist"}
+      </Button>
+      <FormMessage state={state} />
+    </form>
+  );
+}

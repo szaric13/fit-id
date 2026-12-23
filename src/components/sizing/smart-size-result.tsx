@@ -6,9 +6,9 @@ import {
   unitLabels,
   type UnitSystem,
 } from "@/lib/fit-profile/units";
+import { confidenceLabels } from "@/lib/sizing/definitions";
 import type { LengthNote, SizingResult } from "@/lib/sizing/recommend";
 
-const confidenceLabels = { high: "High", medium: "Medium", low: "Low" };
 const verdictLabels = {
   closer: "Closer than intended",
   intended: "As intended",

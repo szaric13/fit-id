@@ -5,6 +5,7 @@ import { namesOf } from "@/components/sizing/reason-text";
 import { SmartSizeResult } from "@/components/sizing/smart-size-result";
 import { Button } from "@/components/ui/button";
 import type { Product } from "@/lib/catalog/queries";
+import { fitOutcomes } from "@/lib/sizing/definitions";
 import type { SizeAdvice } from "@/lib/sizing/queries";
 
 const noSizeText = {
@@ -69,6 +70,8 @@ export function SmartSizePanel({ product, advice }: SmartSizePanelProps) {
     ...new Set(product.product_variants.map((variant) => variant.size_label)),
   ];
 
+  const owned = Object.entries(advice.owned);
+
   return (
     <section
       aria-labelledby="smart-size-heading"
@@ -81,9 +84,25 @@ export function SmartSizePanel({ product, advice }: SmartSizePanelProps) {
       <div aria-live="polite" className="leading-relaxed">
         <Advice product={product} advice={advice} />
       </div>
+      {owned.length > 0 ? (
+        <p className="mt-6 text-sm leading-relaxed">
+          From your{" "}
+          <Link href="/app/wardrobe" className="underline underline-offset-4">
+            wardrobe
+          </Link>
+          :{" "}
+          {owned
+            .map(
+              ([size, outcome]) =>
+                `${size}, ${fitOutcomes[outcome].toLowerCase()}`,
+            )
+            .join("; ")}
+          .
+        </p>
+      ) : null}
       <details
         className="mt-7 border-t border-foreground/20 pt-4"
-        open={Object.keys(advice.feedback).length > 0}
+        open={Object.keys(advice.tried).length > 0}
       >
         <summary className="w-fit cursor-pointer py-2 underline underline-offset-4">
           Tried it on? Tell us how it fits
@@ -96,7 +115,7 @@ export function SmartSizePanel({ product, advice }: SmartSizePanelProps) {
           <FitFeedbackForm
             productId={product.id}
             sizes={sizes}
-            feedback={advice.feedback}
+            feedback={advice.tried}
           />
         </div>
       </details>

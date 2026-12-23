@@ -2,14 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FilterForm } from "@/components/catalog/filter-form";
 import { ProductCard } from "@/components/catalog/product-card";
-import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { EmptyState } from "@/components/empty-state";
+import { PageLinks } from "@/components/page-links";
 import { markets } from "@/lib/catalog/definitions";
 import { exploreHref, parseFilters } from "@/lib/catalog/filters";
 import {
@@ -31,7 +25,6 @@ export default async function ExplorePage({
     getFacets(market),
     searchProducts(filters),
   ]);
-  const lastPage = Math.ceil(total / PAGE_SIZE);
 
   return (
     <>
@@ -85,46 +78,20 @@ export default async function ExplorePage({
             </ul>
           </>
         ) : (
-          <Empty className="mt-10 border py-16">
-            <EmptyHeader>
-              <EmptyTitle className="text-lg">No products match</EmptyTitle>
-              <EmptyDescription className="text-base">
-                Remove a filter or choose another market.
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button asChild variant="outline">
-                <Link href={`/app/explore?market=${market}`}>
-                  Show all products
-                </Link>
-              </Button>
-            </EmptyContent>
-          </Empty>
+          <EmptyState
+            title="No products match"
+            description="Remove a filter or choose another market."
+            link={{
+              href: `/app/explore?market=${market}`,
+              label: "Show all products",
+            }}
+          />
         )}
-        {lastPage > 1 ? (
-          <nav
-            aria-label="Pages"
-            className="mt-12 flex items-center justify-center gap-6"
-          >
-            {page > 1 ? (
-              <Button asChild variant="outline">
-                <Link href={exploreHref(filters, { page: page - 1 })}>
-                  Previous
-                </Link>
-              </Button>
-            ) : null}
-            <span className="text-sm">
-              Page {page} of {lastPage}
-            </span>
-            {page < lastPage ? (
-              <Button asChild variant="outline">
-                <Link href={exploreHref(filters, { page: page + 1 })}>
-                  Next
-                </Link>
-              </Button>
-            ) : null}
-          </nav>
-        ) : null}
+        <PageLinks
+          page={page}
+          lastPage={Math.ceil(total / PAGE_SIZE)}
+          hrefFor={(target) => exploreHref(filters, { page: target })}
+        />
       </section>
     </>
   );

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ProductImage } from "@/components/catalog/product-image";
 import { SizeTable } from "@/components/catalog/size-table";
 import { SmartSizePanel } from "@/components/sizing/smart-size-panel";
+import { WishlistButton } from "@/components/wardrobe/wishlist-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,25 +14,16 @@ import {
   markets,
   stretchLevels,
 } from "@/lib/catalog/definitions";
-import { formatPrice } from "@/lib/catalog/format-price";
-import { getProduct, type Product } from "@/lib/catalog/queries";
+import { priceLabel } from "@/lib/catalog/format-price";
+import { getProduct } from "@/lib/catalog/queries";
 import { formatDate } from "@/lib/format-date";
 import { getSizeAdvice } from "@/lib/sizing/queries";
+import { isInWishlist } from "@/lib/wardrobe/queries";
 
 export const metadata: Metadata = { title: "Product" };
 
 const labelFrom = (labels: Record<string, string>, key: string | null) =>
   key ? (labels[key] ?? key) : null;
-
-function priceLabel(variants: Product["product_variants"]) {
-  const priced = variants.flatMap(({ price, currency }) =>
-    price !== null && currency ? [{ price, currency }] : [],
-  );
-  if (priced.length === 0) return "Price not supplied";
-  const lowest = priced.reduce((a, b) => (b.price < a.price ? b : a));
-  const single = priced.every(({ price }) => price === lowest.price);
-  return `${single ? "" : "From "}${formatPrice(lowest.price, lowest.currency)}`;
-}
 
 export default async function ProductPage({
   params,
@@ -39,7 +31,10 @@ export default async function ProductPage({
   const { productId } = await params;
   const product = await getProduct(productId);
   if (!product) notFound();
-  const advice = await getSizeAdvice(product);
+  const [advice, inWishlist] = await Promise.all([
+    getSizeAdvice(product),
+    isInWishlist(product.id),
+  ]);
 
   const { brands: brand, product_variants: variants } = product;
   const colors = Map.groupBy(variants, ({ color }) => color ?? "");
@@ -83,17 +78,25 @@ export default async function ProductPage({
               {product.description}
             </p>
           ) : null}
-          {product.product_url ? (
-            <Button asChild className="mt-8">
-              <a
-                href={product.product_url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View at store
-              </a>
+          <div className="mt-8 flex flex-wrap items-start gap-3">
+            {product.product_url ? (
+              <Button asChild>
+                <a
+                  href={product.product_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  View at store
+                </a>
+              </Button>
+            ) : null}
+            <WishlistButton productId={product.id} saved={inWishlist} />
+            <Button asChild variant="outline">
+              <Link href={`/app/wardrobe/new?product=${product.id}`}>
+                Add to wardrobe
+              </Link>
             </Button>
-          ) : null}
+          </div>
           <SmartSizePanel product={product} advice={advice} />
           <h2 className="mt-10 text-xl font-medium">Sizes</h2>
           {[...colors].map(([color, sizes]) => (

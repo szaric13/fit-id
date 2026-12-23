@@ -3,9 +3,11 @@ import {
   GarmentDrawing,
   type Garment,
 } from "@/components/marketing/garment-drawing";
-import type { Category } from "@/lib/catalog/definitions";
+import type { wardrobeCategories } from "@/lib/wardrobe/definitions";
 
-const drawingFor: Record<Category, Garment> = {
+type DrawnCategory = keyof typeof wardrobeCategories;
+
+const drawingFor: Record<DrawnCategory, Garment> = {
   outerwear: "coat",
   knitwear: "jumper",
   shirts: "shirt",
@@ -13,6 +15,7 @@ const drawingFor: Record<Category, Garment> = {
   dresses: "dress",
   trousers: "trousers",
   shoes: "shoes",
+  other: "hanger",
 };
 
 type ProductImageProps = {
@@ -36,7 +39,7 @@ export function ProductImage({ category, image }: ProductImageProps) {
         />
       ) : (
         <GarmentDrawing
-          garment={drawingFor[category as Category]}
+          garment={drawingFor[category as DrawnCategory]}
           className="h-3/4 w-3/4 text-graphite"
         />
       )}

@@ -7,7 +7,8 @@ export type Garment =
   | "tshirt"
   | "dress"
   | "trousers"
-  | "shoes";
+  | "shoes"
+  | "hanger";
 
 type Drawing = {
   viewBox: string;
@@ -162,6 +163,15 @@ const drawings: Record<Garment, Drawing> = {
         <path d="M330 304 C326 328 332 346 346 362" />
         <path d="M112 222 C122 256 124 306 118 362" opacity=".5" />
         <path d="M220 262 L250 248 M236 284 L268 268 M258 302 L292 286" />
+      </>
+    ),
+  },
+  hanger: {
+    viewBox: "40 0 480 560",
+    outline: (
+      <>
+        <path d="M236 176 C236 144 288 144 288 178 C288 204 260 206 260 236" />
+        <path d="M260 236 L92 348 C76 360 82 378 104 378 H416 C438 378 444 360 428 348 Z" />
       </>
     ),
   },

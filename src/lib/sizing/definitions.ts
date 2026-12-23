@@ -6,3 +6,9 @@ export const fitOutcomes: Record<FitOutcome, string> = {
   too_large: "Too large",
   different: "Fits differently than expected",
 };
+
+export const confidenceLabels = {
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+} as const;

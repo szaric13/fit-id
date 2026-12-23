@@ -1,5 +1,6 @@
 import {
   Heart,
+  History,
   Home,
   Ruler,
   ScanLine,
@@ -47,17 +48,15 @@ export const appSectionsByKey = {
     slug: "wardrobe",
     label: "Wardrobe",
     icon: Shirt,
-    emptyTitle: "Your wardrobe is empty",
     description:
-      "Pieces you own will be kept here with their size, purchase date and your notes on how they fit.",
+      "The pieces you own, with their size, purchase date and how they fit you.",
   },
   wishlist: {
     slug: "wishlist",
     label: "Wishlist",
     icon: Heart,
-    emptyTitle: "Nothing saved yet",
     description:
-      "Save products you are considering and come back to them with your size guidance attached.",
+      "Products you are considering, each with its price and your suggested size.",
   },
   tryOn: {
     slug: "try-on",
@@ -66,6 +65,12 @@ export const appSectionsByKey = {
     emptyTitle: "No try-on sessions",
     description:
       "Your simulations will be private to you, and you will be able to delete them at any time.",
+  },
+  history: {
+    slug: "history",
+    label: "Size history",
+    icon: History,
+    description: "The sizes that Smart Size suggested to you.",
   },
 } satisfies Record<string, AppSection>;
 

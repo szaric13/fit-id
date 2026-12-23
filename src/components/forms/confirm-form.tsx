@@ -1,0 +1,64 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { FormMessage } from "@/components/forms/form-message";
+import { Button } from "@/components/ui/button";
+import { initialFormState, type FormState } from "@/lib/form-state";
+
+type ConfirmFormProps = {
+  action: (previous: FormState, formData: FormData) => Promise<FormState>;
+  fields?: Record<string, string>;
+  label: string;
+  question: string;
+  confirmLabel: string;
+};
+
+/** A button for something that cannot be undone: it asks once more first. */
+export function ConfirmForm({
+  action,
+  fields = {},
+  label,
+  question,
+  confirmLabel,
+}: ConfirmFormProps) {
+  const [asking, setAsking] = useState(false);
+  const [state, formAction, pending] = useActionState(action, initialFormState);
+
+  if (!asking) {
+    return (
+      <Button type="button" variant="ghost" onClick={() => setAsking(true)}>
+        {label}
+      </Button>
+    );
+  }
+
+  return (
+    <form action={formAction} className="grid gap-4">
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <p id="confirm-question">{question}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="submit"
+          variant="destructive"
+          disabled={pending}
+          aria-describedby="confirm-question"
+        >
+          {pending ? "Removing…" : confirmLabel}
+        </Button>
+        {/* Focus lands on the safe choice. */}
+        <Button
+          type="button"
+          variant="outline"
+          autoFocus
+          aria-describedby="confirm-question"
+          onClick={() => setAsking(false)}
+        >
+          Keep
+        </Button>
+        <FormMessage state={state} />
+      </div>
+    </form>
+  );
+}

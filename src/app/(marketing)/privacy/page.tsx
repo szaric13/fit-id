@@ -8,11 +8,18 @@ export default function PrivacyPage() {
     <NoticePage title="Privacy policy">
       <p>
         This is a development version. It stores your email, a one-way hash of
-        your password, your consent choices, the name, body measurements and fit
-        preferences you choose to enter, the sizes suggested to you and your
-        answers about fit, and uses one cookie to keep you logged in. There is
-        no analytics. The full policy will be published here before the public
-        launch.
+        your password and your consent choices, and uses one cookie to keep you
+        logged in.
+      </p>
+      <p>
+        It also stores what you choose to enter: your name, body measurements
+        and fit preferences, the products you save, the pieces in your wardrobe
+        with your notes, and your answers about fit. The sizes suggested to you
+        are kept until you remove them.
+      </p>
+      <p>
+        There is no analytics. The full policy will be published here before the
+        public launch.
       </p>
     </NoticePage>
   );

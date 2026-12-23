@@ -7,7 +7,7 @@ export default function AppOverviewPage() {
     <>
       <h1 className="text-title">Overview</h1>
       <p className="text-lead mt-4 max-w-xl text-muted-foreground">
-        Start with My Fit ID. The other areas open as they are built.
+        Start with My Fit ID. Size suggestions are based on it.
       </p>
       <ul className="mt-12 border-t">
         {appSections.map(({ slug, label, icon: Icon, description }) => (
