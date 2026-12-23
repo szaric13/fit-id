@@ -9,6 +9,11 @@ export type Silhouette = {
    * when not visible.
    */
   halves: Record<"left" | "right", (number | null)[]>;
+  /**
+   * How high the shoulders are above their joints, on the left and on the
+   * right, halfway between neck and arm.
+   */
+  shoulders: [number | null, number | null];
   /** Where the clothes begin below the neck, measured from the shoulders. */
   collar: number | null;
   /** From the middle to the left and right side of the neck. */
@@ -22,6 +27,8 @@ export type Silhouette = {
 
 /** Shares of the way from the shoulders to the hips. */
 export const SILHOUETTE_ROWS = [0.3, 0.65, 1] as const;
+/** Halfway between neck and arm, in shoulder joint distances. */
+export const SHOULDER_AT = 0.36;
 const FACE = 0;
 const SKIN = 1;
 const CLOTHES = 2;
@@ -89,6 +96,21 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
       break;
     }
   }
+  const shoulderOn = (side: Side) => {
+    const isBody = (above: number) => {
+      const point = at(side * SHOULDER_AT * width, -above);
+      return (
+        Math.max(value(point, SKIN) ?? 0, value(point, CLOTHES) ?? 0) > 128
+      );
+    };
+    if (!isBody(0)) return null;
+    let above = 0;
+    while (above < width * 0.5 && isBody(above)) above += step;
+    // Hair or a hood would make the shoulder look much higher.
+    return above < width * 0.45 ? above / width : null;
+  };
+  const shoulders: Silhouette["shoulders"] = [shoulderOn(1), shoulderOn(-1)];
+
   const neckSide = (side: Side) => {
     const isBare = (out: number) => {
       const point = at(side * out, -width * 0.27);
@@ -115,7 +137,7 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
     // No skin until the elbow: these are long sleeves.
     return null;
   }) as Silhouette["sleeves"];
-  return { halves, collar, neck, sleeves };
+  return { halves, shoulders, collar, neck, sleeves };
 }
 
 /** Follows changes slowly, because a body does not change its width. */
@@ -133,6 +155,7 @@ export function smoothSilhouette(
       left: followAll(previous.halves.left, next.halves.left),
       right: followAll(previous.halves.right, next.halves.right),
     },
+    shoulders: followAll(previous.shoulders, next.shoulders),
     collar: follow(previous.collar, next.collar),
     neck: followAll(previous.neck, next.neck),
     sleeves: followAll(previous.sleeves, next.sleeves),

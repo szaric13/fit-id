@@ -46,6 +46,8 @@ export type GarmentPhoto = {
   neck: number;
   /** Half widths at chest, waist and hips, in shoulder joint distances. */
   halves: Record<"left" | "right", [number, number, number]>;
+  /** Height of the shoulders above the joints, see Silhouette. */
+  shoulders: Record<"left" | "right", number>;
   longSleeves: boolean;
   /** Where the sleeve ends on its bone: upper arm when short, else forearm. */
   sleeveEnd: number;
@@ -55,7 +57,7 @@ export type GarmentPhoto = {
 
 export const garmentPhotos = {
   tee: {
-    src: "/garments/tee-2.webp",
+    src: "/garments/tee-3.webp",
     joints: {
       leftShoulder: { x: 0.7858, y: 0.1471 },
       rightShoulder: { x: 0.2782, y: 0.1522 },
@@ -70,12 +72,13 @@ export const garmentPhotos = {
     collarY: 0.1312,
     neck: 0.245,
     halves: { left: [0.41, 0.451, 0.466], right: [0.483, 0.477, 0.51] },
+    shoulders: { left: 0.184, right: 0.182 },
     longSleeves: false,
     sleeveEnd: 0.66,
     inside: 0.5,
   },
   hoodie: {
-    src: "/garments/hoodie-3.webp",
+    src: "/garments/hoodie-4.webp",
     joints: {
       leftShoulder: { x: 0.7287, y: 0.3104 },
       rightShoulder: { x: 0.2767, y: 0.2876 },
@@ -90,6 +93,7 @@ export const garmentPhotos = {
     collarY: 0.243,
     neck: 0.2,
     halves: { left: [0.486, 0.5, 0.5], right: [0.516, 0.492, 0.48] },
+    shoulders: { left: 0.24, right: 0.24 },
     longSleeves: true,
     sleeveEnd: 1.02,
     inside: 0.2,
@@ -220,6 +224,15 @@ export function fitPhoto(
   };
   const widthLeft = widths("left");
   const widthRight = widths("right");
+  /** The garment rests on the shoulders, whether they are high or sloping. */
+  const [raiseLeft, raiseRight] = (["left", "right"] as const).map(
+    (side, i) => {
+      const seenHeight = seen?.shoulders[i];
+      return seenHeight
+        ? clamp(seenHeight + 0.01 - photo.shoulders[side], -0.06, 0.12)
+        : 0;
+    },
+  );
   // A higher collar underneath would show, so the new one rises to it.
   const lift = clamp(collar - (seen?.collar ?? collar) + 0.015, 0, 0.12);
   const neckRoom = [0, 1].map((i) =>
@@ -255,12 +268,20 @@ export function fitPhoto(
         (closer / Math.max(beside, 0.001) - 1) * (1 - smooth(0, 0.3, depth));
     }
     let below: number;
-    if (depth < 0) below = depth * fromTorso * scale;
-    else {
+    if (depth < 0) {
+      below = depth * fromTorso * scale;
+    } else {
       const near = depth * fromTorso * scale;
       const far = depth * torso * (1 + (length - 1) * smooth(0.15, 1, depth));
       below = near + (far - near) * smooth(0, 0.35, depth);
     }
+    // Fades out towards the neck, the arms and the chest.
+    below -=
+      width *
+      (sideways > 0 ? raiseLeft : raiseRight) *
+      smooth(0.1, 0.3, Math.abs(sideways)) *
+      (1 - smooth(0.5, 0.75, Math.abs(sideways))) *
+      (1 - smooth(-0.02, 0.22, depth));
     below -=
       lift *
       width *

@@ -88,10 +88,13 @@ vec4 nearest(vec2 p, bool wantsSkin) {
       float far = 0.015 * float(j) + 0.0012 * float(j * j);
       vec2 q = p + way * far;
       if (max(texture(bodyPart, q / size).g, texture(sleevePart, q / size).g) > 0.52) break;
-      vec4 other = personAt(q);
+      // The color comes from a little further away, past the mixed edge.
+      vec2 from = q + way * 0.02;
+      vec4 other = max(personAt(q), personAt(from));
+      if (wantsSkin) other = min(personAt(q), personAt(from));
       if (wantsSkin ? other.g < 0.7 : other.a > 0.12) continue;
       float weight = 1.0 / (far * far);
-      sum += vec4(texture(camera, clamp((q + way * 0.02) / size, 0.001, 0.999)).rgb, 1.0) * weight;
+      sum += vec4(texture(camera, clamp(from / size, 0.001, 0.999)).rgb, 1.0) * weight;
       hits += 1.0;
       break;
     }
@@ -153,7 +156,7 @@ void main() {
   float rest = old * max(max(byBody, bySleeve), byNeck) * (1.0 - longSleeves * inOpening);
   float more = 0.0, neck = 0.0;
   // At the waist the old outline is the body itself, and the garment follows it.
-  bool atWaist = below > 0.35 && sideways < 0.8 && inOpening < 0.5;
+  bool atWaist = below > 0.35 && body.g > sleeve.g && inOpening < 0.5;
   if (atWaist) more = rest * oldInside;
   else if (rest > 0.01 && covered < 0.99) {
     vec4 other = nearest(p, inOpening > 0.5);
