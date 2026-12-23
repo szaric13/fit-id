@@ -14,7 +14,12 @@ export function SmartSize() {
     <section id="smart-size" className="bg-sand">
       <div className="page-gutter section-space grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
         <Reveal>
-          <GarmentDrawing className="mx-auto w-full max-w-lg" />
+          <GarmentDrawing
+            garment="shirt"
+            showMeasurements
+            label="Technical drawing of a shirt with shoulder, chest and sleeve measurement lines"
+            className="mx-auto w-full max-w-lg"
+          />
         </Reveal>
         <div>
           <h2 className="text-title">
@@ -27,7 +32,7 @@ export function SmartSize() {
           </p>
           <div className="mt-10 max-w-lg bg-background p-6 sm:p-8">
             <div className="flex items-center justify-between gap-4">
-              <h3 className="font-medium">Wool coat</h3>
+              <h3 className="font-medium">Cotton shirt</h3>
               <Badge variant="outline">Example result</Badge>
             </div>
             <dl className="mt-5 border-t">

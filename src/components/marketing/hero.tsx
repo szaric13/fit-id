@@ -9,6 +9,7 @@ export function Hero() {
       <EditorialImage
         image={images.hero}
         preload
+        showMeasurements
         sizes="(min-width: 1024px) 50vw, 100vw"
         className="aspect-4/5 max-h-[62svh] w-full lg:order-2 lg:col-span-6 lg:aspect-auto lg:max-h-none"
       />

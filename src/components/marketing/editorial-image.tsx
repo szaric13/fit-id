@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { GarmentDrawing } from "@/components/marketing/garment-drawing";
 import type { EditorialImageEntry } from "@/content/images";
 import { cn } from "@/lib/utils";
 
@@ -7,30 +8,36 @@ type EditorialImageProps = {
   /** Rendered width hint so the browser downloads the right file. */
   sizes: string;
   className?: string;
-  imageClassName?: string;
   preload?: boolean;
+  showMeasurements?: boolean;
 };
 
 export function EditorialImage({
-  image,
+  image: { photo, drawing },
   sizes,
   className,
-  imageClassName,
   preload = false,
+  showMeasurements = false,
 }: EditorialImageProps) {
   return (
     <div className={cn("relative overflow-hidden bg-sand", className)}>
-      {image.src ? (
+      {photo ? (
         <Image
-          src={image.src}
-          alt={image.alt}
+          src={photo.src}
+          alt={photo.alt}
           fill
           sizes={sizes}
           preload={preload}
           placeholder="blur"
-          className={cn("object-cover", imageClassName)}
+          className="object-cover"
         />
-      ) : null}
+      ) : (
+        <GarmentDrawing
+          garment={drawing}
+          showMeasurements={showMeasurements}
+          className="absolute inset-0 size-full p-[10%]"
+        />
+      )}
     </div>
   );
 }

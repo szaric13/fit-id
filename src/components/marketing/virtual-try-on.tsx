@@ -24,7 +24,7 @@ export function VirtualTryOn() {
         <EditorialImage
           image={images.tryOn}
           sizes="(min-width: 1024px) 58vw, 100vw"
-          className="aspect-4/5 h-full w-full bg-graphite lg:aspect-auto lg:min-h-[46rem]"
+          className="aspect-4/5 h-full w-full border-graphite-foreground/20 bg-graphite max-lg:border-t lg:aspect-auto lg:border-l lg:min-h-[46rem]"
         />
       </Reveal>
     </section>
