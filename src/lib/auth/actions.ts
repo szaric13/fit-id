@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { LEGAL_VERSION } from "@/config/legal";
-import type { FormState } from "@/lib/auth/form-state";
+import type { AuthFormState } from "@/lib/auth/form-state";
 import { safeRedirectPath } from "@/lib/auth/redirect-path";
 import { requireUser } from "@/lib/auth/user";
 import {
@@ -21,7 +21,7 @@ type AuthFailure = { code?: string; status?: number };
 const LINK_EXPIRED =
   "This link has expired or was already used. Request a new one.";
 
-function invalid(error: z.ZodError, formData: FormData): FormState {
+function invalid(error: z.ZodError, formData: FormData): AuthFormState {
   const email = formData.get("email");
   return {
     status: "error",
@@ -35,7 +35,7 @@ function failure(
   action: string,
   error: AuthFailure,
   email?: string,
-): FormState {
+): AuthFormState {
   console.error(`[auth] ${action} failed`, {
     code: error.code,
     status: error.status,
@@ -51,9 +51,9 @@ function failure(
 }
 
 export async function signUp(
-  _previous: FormState,
+  _previous: AuthFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<AuthFormState> {
   const parsed = signUpSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error, formData);
 
@@ -85,9 +85,9 @@ export async function signUp(
 }
 
 export async function resendConfirmation(
-  _previous: FormState,
+  _previous: AuthFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<AuthFormState> {
   const parsed = emailSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error, formData);
 
@@ -99,9 +99,9 @@ export async function resendConfirmation(
 }
 
 export async function confirmEmail(
-  _previous: FormState,
+  _previous: AuthFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<AuthFormState> {
   const parsed = tokenSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: LINK_EXPIRED };
 
@@ -114,13 +114,13 @@ export async function confirmEmail(
     return { status: "error", message: LINK_EXPIRED };
   }
   if (error) return failure("confirm-email", error);
-  redirect("/app");
+  redirect("/app/fit-id");
 }
 
 export async function logIn(
-  _previous: FormState,
+  _previous: AuthFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<AuthFormState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error, formData);
 
@@ -149,9 +149,9 @@ export async function logIn(
 }
 
 export async function requestPasswordReset(
-  _previous: FormState,
+  _previous: AuthFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<AuthFormState> {
   const parsed = emailSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error, formData);
 
@@ -163,9 +163,9 @@ export async function requestPasswordReset(
 }
 
 export async function resetPassword(
-  _previous: FormState,
+  _previous: AuthFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<AuthFormState> {
   const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     const fieldErrors = z.flattenError(parsed.error).fieldErrors;
@@ -198,9 +198,9 @@ export async function resetPassword(
 }
 
 export async function changePassword(
-  _previous: FormState,
+  _previous: AuthFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<AuthFormState> {
   await requireUser();
   const parsed = changePasswordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error, formData);

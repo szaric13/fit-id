@@ -9,7 +9,7 @@ import type { AppSection } from "@/config/navigation";
 
 /** Empty state for an area of the app that has not been built yet. */
 export function SectionPlaceholder({ section }: { section: AppSection }) {
-  const { icon: Icon, label, emptyTitle, emptyDescription } = section;
+  const { icon: Icon, label, emptyTitle, description } = section;
 
   return (
     <>
@@ -21,7 +21,7 @@ export function SectionPlaceholder({ section }: { section: AppSection }) {
           </EmptyMedia>
           <EmptyTitle className="text-xl">{emptyTitle}</EmptyTitle>
           <EmptyDescription className="text-base">
-            {emptyDescription}
+            {description}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>

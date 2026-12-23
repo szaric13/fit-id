@@ -2,16 +2,16 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { FormField } from "@/components/auth/form-field";
-import { FormMessage } from "@/components/auth/form-message";
+import { FormField } from "@/components/forms/form-field";
+import { FormMessage } from "@/components/forms/form-message";
 import { PasswordField } from "@/components/auth/password-field";
 import { ResendConfirmation } from "@/components/auth/resend-confirmation";
 import { Button } from "@/components/ui/button";
 import { logIn } from "@/lib/auth/actions";
-import { initialFormState } from "@/lib/auth/form-state";
+import { initialAuthState } from "@/lib/auth/form-state";
 
 export function LoginForm({ next }: { next: string }) {
-  const [state, action, pending] = useActionState(logIn, initialFormState);
+  const [state, action, pending] = useActionState(logIn, initialAuthState);
 
   return (
     <div className="grid gap-6">

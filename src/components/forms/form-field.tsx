@@ -1,7 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type FormFieldProps = Omit<React.ComponentProps<typeof Input>, "id"> & {
+type FormFieldProps = React.ComponentProps<typeof Input> & {
   name: string;
   label: string;
   hint?: string;
@@ -10,33 +10,34 @@ type FormFieldProps = Omit<React.ComponentProps<typeof Input>, "id"> & {
 
 export function FormField({
   name,
+  id = name,
   label,
   hint,
   errors,
   ...props
 }: FormFieldProps) {
   const error = errors?.[0];
-  const describedBy = [hint && `${name}-hint`, error && `${name}-error`]
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`]
     .filter(Boolean)
     .join(" ");
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input
-        id={name}
+        id={id}
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
         {...props}
       />
       {hint ? (
-        <p id={`${name}-hint`} className="text-sm text-muted-foreground">
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${name}-error`} className="text-sm text-destructive">
+        <p id={`${id}-error`} className="text-sm text-destructive">
           {error}
         </p>
       ) : null}

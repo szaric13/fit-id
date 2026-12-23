@@ -1,16 +1,16 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormField } from "@/components/auth/form-field";
-import { FormMessage } from "@/components/auth/form-message";
+import { FormField } from "@/components/forms/form-field";
+import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { requestPasswordReset } from "@/lib/auth/actions";
-import { initialFormState } from "@/lib/auth/form-state";
+import { initialAuthState } from "@/lib/auth/form-state";
 
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(
     requestPasswordReset,
-    initialFormState,
+    initialAuthState,
   );
 
   if (state.status === "success") {

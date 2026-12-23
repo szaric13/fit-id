@@ -1,4 +1,4 @@
-import type { FormState } from "@/lib/auth/form-state";
+import type { FormState } from "@/lib/form-state";
 import { cn } from "@/lib/utils";
 
 /** Always rendered, so screen readers announce the text when it appears. */

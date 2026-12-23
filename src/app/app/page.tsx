@@ -7,10 +7,10 @@ export default function AppOverviewPage() {
     <>
       <h1 className="text-title">Overview</h1>
       <p className="text-lead mt-4 max-w-xl text-muted-foreground">
-        Your account is ready. Each area below opens as it is built.
+        Start with My Fit ID. The other areas open as they are built.
       </p>
       <ul className="mt-12 border-t">
-        {appSections.map(({ slug, label, icon: Icon, emptyDescription }) => (
+        {appSections.map(({ slug, label, icon: Icon, description }) => (
           <li key={slug} className="border-b">
             <Link
               href={`/app/${slug}`}
@@ -19,7 +19,7 @@ export default function AppOverviewPage() {
               <Icon className="size-5" strokeWidth={1.5} aria-hidden />
               <span className="text-lg font-medium">{label}</span>
               <span className="col-start-2 row-start-2 text-muted-foreground lg:col-start-3 lg:row-start-1">
-                {emptyDescription}
+                {description}
               </span>
               <ArrowRight
                 className="col-start-3 row-start-1 size-5 transition-transform group-hover:translate-x-1 motion-reduce:transition-none lg:col-start-4"

@@ -20,9 +20,9 @@ export type AppSection = {
   slug: string;
   label: string;
   icon: LucideIcon;
-  /** Headline of the empty state shown until the feature exists. */
-  emptyTitle: string;
-  emptyDescription: string;
+  description: string;
+  /** Shown until the area is built. */
+  emptyTitle?: string;
 };
 
 export const appHome = { href: "/app", label: "Overview", icon: Home } as const;
@@ -33,16 +33,15 @@ export const appSectionsByKey = {
     slug: "fit-id",
     label: "My Fit ID",
     icon: Ruler,
-    emptyTitle: "Your measurements will live here",
-    emptyDescription:
-      "You will enter your height, body measurements and preferred fit once, then update them whenever something changes.",
+    description:
+      "Your height, body measurements and preferred fit, in one place.",
   },
   explore: {
     slug: "explore",
     label: "Explore",
     icon: Store,
     emptyTitle: "No catalogs yet",
-    emptyDescription:
+    description:
       "Products will appear here once a catalog is imported. Each one will show its source, market and last update.",
   },
   wardrobe: {
@@ -50,7 +49,7 @@ export const appSectionsByKey = {
     label: "Wardrobe",
     icon: Shirt,
     emptyTitle: "Your wardrobe is empty",
-    emptyDescription:
+    description:
       "Pieces you own will be kept here with their size, purchase date and your notes on how they fit.",
   },
   wishlist: {
@@ -58,7 +57,7 @@ export const appSectionsByKey = {
     label: "Wishlist",
     icon: Heart,
     emptyTitle: "Nothing saved yet",
-    emptyDescription:
+    description:
       "Save products you are considering and come back to them with your size guidance attached.",
   },
   tryOn: {
@@ -66,7 +65,7 @@ export const appSectionsByKey = {
     label: "Try-On",
     icon: ScanLine,
     emptyTitle: "No try-on sessions",
-    emptyDescription:
+    description:
       "Your simulations will be private to you, and you will be able to delete them at any time.",
   },
 } satisfies Record<string, AppSection>;

@@ -1,15 +1,15 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormMessage } from "@/components/auth/form-message";
+import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { confirmEmail } from "@/lib/auth/actions";
-import { initialFormState } from "@/lib/auth/form-state";
+import { initialAuthState } from "@/lib/auth/form-state";
 
 export function ConfirmEmailForm({ tokenHash }: { tokenHash: string }) {
   const [state, action, pending] = useActionState(
     confirmEmail,
-    initialFormState,
+    initialAuthState,
   );
 
   return (

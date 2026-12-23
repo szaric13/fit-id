@@ -1,15 +1,15 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormMessage } from "@/components/auth/form-message";
+import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { resendConfirmation } from "@/lib/auth/actions";
-import { initialFormState } from "@/lib/auth/form-state";
+import { initialAuthState } from "@/lib/auth/form-state";
 
 export function ResendConfirmation({ email }: { email: string }) {
   const [state, action, pending] = useActionState(
     resendConfirmation,
-    initialFormState,
+    initialAuthState,
   );
 
   return (

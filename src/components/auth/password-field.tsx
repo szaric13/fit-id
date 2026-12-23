@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/auth/form-field";
+import { FormField } from "@/components/forms/form-field";
 
 export function PasswordField(
   props: Omit<React.ComponentProps<typeof FormField>, "type">,
