@@ -33,6 +33,7 @@ FASHN i Google stranice o modelima čitane su kroz pretragu, jer im ova razvojna
 
 - Koristi se bez dodatka pod NVIDIA licencom, koji ne dozvoljava komercijalnu upotrebu. Zato je najpouzdaniji za odeću slikanu ravno, bez osobe.
 - **Prvi utisak:** dve slike na zvaničnoj FASHN primer-fotografiji su uspele, i sa našom nacrtanom majicom i sa majicom na osobi. Lice, šake i pozadina su ostali prirodni, ali je na obe nestao kaiš. Dve slike nisu ocena kvaliteta.
+- **Treća proba, duks iz demo kataloga (10 koraka, 4,5 minuta bez grafičke kartice):** nabori, kapuljača i rukavi deluju prirodno, a lice i šake su isti. Džep se vidi samo delimično, a pertle i kaiš su nestali.
 - Server odgovara istim formatom kao plaćeni FASHN, pa aplikacija koristi isti kod za oba.
 
 **Za javnost još nije odlučeno,** i ne može biti potpuno besplatno: potreban je ili GPU server ili plaćen servis. FASHN je tada prvi kandidat, uz ugovor o obradi podataka i pravnu proveru, jer bi se fotografije slale van EU.
