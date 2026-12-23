@@ -3,10 +3,26 @@ import { colorFor } from "../src/lib/live-try-on/colors";
 import { drawnLength, drawnWidth } from "../src/lib/live-try-on/fit";
 import { lightFrom } from "../src/lib/live-try-on/light";
 import {
+  cropAround,
+  followBody,
+  LIGHT_SIZE,
+  lightOnClothes,
+  MASK_SIZE,
+  steadyCrop,
+  type PersonMask,
+} from "../src/lib/live-try-on/person-mask";
+import {
+  armParts,
+  careAround,
   fitPhoto,
   garmentPhotos,
   photoFor,
+  upperLegs,
 } from "../src/lib/live-try-on/photo-fit";
+import {
+  readSilhouette,
+  smoothSilhouette,
+} from "../src/lib/live-try-on/silhouette";
 import {
   distance,
   readPose,
@@ -241,26 +257,35 @@ test("only T-shirts and hoodies are shown as fabric", () => {
   expect(photoFor("outerwear", "Hooded Parka")).toBeNull();
 });
 
-test("the fabric covers the body and grows with the size", () => {
+test("the fabric moves from joint to joint and grows with the size", () => {
   const body = { chest: 94, shoulder_width: 44 };
-  const corners = (chest: number, length: number) => {
-    const fit = fitPhoto(teePhoto, standing(), { ...tee, chest, length }, body);
-    const y = teePhoto.hemY;
-    return [-1, 1].map((side) =>
-      fit.body({ x: teePhoto.center + side * teePhoto.half, y }),
-    );
+  const { joints, hemY, center } = {
+    ...teePhoto,
+    center:
+      (teePhoto.joints.leftShoulder.x + teePhoto.joints.rightShoulder.x) / 2,
   };
-  const [left, right] = corners(98, 66);
-  const [largeLeft, largeRight] = corners(118, 74);
-  expect(left.x + right.x).toBeCloseTo(1000, 0);
-  expect(left.x).toBeLessThan(435);
-  expect(left.y).toBeGreaterThan(550);
+  const pose = standing();
+  const fit = fitPhoto(teePhoto, pose, tee, {});
+  expect(
+    distance(fit.body(joints.leftShoulder), pose.leftShoulder),
+  ).toBeLessThan(8);
+  expect(
+    distance(fit.body(joints.rightShoulder), pose.rightShoulder),
+  ).toBeLessThan(8);
+
+  const hem = (chest: number, length: number) => {
+    const sized = fitPhoto(teePhoto, pose, { ...tee, chest, length }, body);
+    return [-0.2, 0.2].map((x) => sized.body({ x: center + x, y: hemY }));
+  };
+  const [left, right] = hem(98, 66);
+  const [largeLeft, largeRight] = hem(118, 74);
+  expect(left.y).toBeGreaterThan(530);
   expect(largeRight.x - largeLeft.x).toBeGreaterThan(right.x - left.x);
   expect(largeLeft.y).toBeGreaterThan(left.y);
 });
 
 test("sleeves follow the arms and stay attached to the shoulders", () => {
-  const [shoulder, , cuff] = hoodiePhoto.arm;
+  const { rightShoulder, rightWrist, leftWrist } = hoodiePhoto.joints;
   const poses = [
     standing(),
     standing({
@@ -271,18 +296,141 @@ test("sleeves follow the arms and stay attached to the shoulders", () => {
   ];
   for (const pose of poses) {
     const fit = fitPhoto(hoodiePhoto, pose, hoodie, {});
-    // The left of the picture is the wearer's right.
-    expect(distance(fit.sleeve(cuff, -1), pose.rightWrist)).toBeLessThan(45);
-    const seam = { x: shoulder.x + 0.03, y: shoulder.y - 0.05 };
+    expect(distance(fit.sleeve(rightWrist, -1), pose.rightWrist)).toBeLessThan(
+      20,
+    );
+    const seam = { x: rightShoulder.x + 0.02, y: rightShoulder.y - 0.06 };
     expect(distance(fit.sleeve(seam, -1), fit.body(seam))).toBeLessThan(12);
   }
-  // Both sides mirror each other.
-  const fit = fitPhoto(hoodiePhoto, standing(), hoodie, {});
-  const mirrored = { x: 2 * hoodiePhoto.center - cuff.x, y: cuff.y };
-  expect(fit.sleeve(cuff, -1).x + fit.sleeve(mirrored, 1).x).toBeCloseTo(
-    1000,
-    0,
+  const pose = standing();
+  const fit = fitPhoto(hoodiePhoto, pose, hoodie, {});
+  expect(distance(fit.sleeve(leftWrist, 1), pose.leftWrist)).toBeLessThan(20);
+});
+
+/** A mask with a person in a T-shirt: neck, body of a given width, arms. */
+function maskOf(pose: Pose, half: number, sleeveEnd = 0.6): PersonMask {
+  const crop = cropAround(pose, { width: 1000, height: 1000 });
+  const pixels = new Uint8Array(MASK_SIZE * MASK_SIZE * 4);
+  for (let row = 0; row < MASK_SIZE; row += 1) {
+    for (let column = 0; column < MASK_SIZE; column += 1) {
+      const x = crop.x + ((column + 0.5) / MASK_SIZE) * crop.side;
+      const y = crop.y + ((row + 0.5) / MASK_SIZE) * crop.side;
+      const arm = Math.min(Math.abs(x - 615), Math.abs(x - 385)) < 22;
+      const channel =
+        y > 230 && y < 700 && Math.abs(x - 500) < half
+          ? 2
+          : arm && y > 250 && y < 560
+            ? y < 250 + 160 * sleeveEnd
+              ? 2
+              : 1
+            : y > 80 && y <= 230 && Math.abs(x - 500) < 35
+              ? 1
+              : null;
+      if (channel === null) continue;
+      const index = (row * MASK_SIZE + column) * 4;
+      pixels[index + channel] = 255;
+      pixels[index + 3] = 255;
+    }
+  }
+  return { crop, pixels, light: new Uint8Array(LIGHT_SIZE * LIGHT_SIZE) };
+}
+
+test("the mask gives the outline, the collar and the old sleeves", () => {
+  const pose = standing();
+  const { halves, collar, neck, sleeves } = readSilhouette(
+    maskOf(pose, 88),
+    pose,
   );
+  expect(halves.left[1]).toBeCloseTo(0.44, 1);
+  expect(halves.right[1]).toBeCloseTo(0.44, 1);
+  expect(collar).toBeCloseTo(-0.1, 1);
+  expect(neck[0]).toBeCloseTo(0.17, 1);
+  expect(sleeves[0]).toBeCloseTo(0.6, 1);
+
+  // A wider body gets a wider garment, on both sides.
+  const side = { x: 0.75, y: 0.6 };
+  const across = (half: number) =>
+    fitPhoto(
+      teePhoto,
+      pose,
+      tee,
+      {},
+      readSilhouette(maskOf(pose, half), pose),
+    ).body(side).x;
+  expect(across(110)).toBeGreaterThan(across(88));
+});
+
+test("an outline changes slowly and survives missing parts", () => {
+  const seen = {
+    halves: { left: [0.4, 0.4, null], right: [0.4, null, 0.5] },
+    collar: null,
+    neck: [0.2, null] as [number | null, number | null],
+    sleeves: [null, 0.6] as [number | null, number | null],
+  };
+  expect(smoothSilhouette(null, seen)).toBe(seen);
+  const next = smoothSilhouette(seen, {
+    halves: { left: [0.8, null, 0.5], right: [null, 0.4, 0.5] },
+    collar: -0.1,
+    neck: [null, 0.2],
+    sleeves: [0.5, null],
+  });
+  expect(next.halves.left[0]).toBeGreaterThan(0.4);
+  expect(next.halves.left[0]).toBeLessThan(0.6);
+  expect(next.halves.left.slice(1)).toEqual([0.4, 0.5]);
+  expect(next.halves.right[0]).toBe(0.4);
+  expect(next.collar).toBe(-0.1);
+});
+
+test("the part with the person stays still until it no longer fits", () => {
+  const size = { width: 1000, height: 1000 };
+  const first = steadyCrop(null, cropAround(standing(), size));
+  const wanted = cropAround(standing(), size);
+  expect(steadyCrop(first, { ...wanted, x: wanted.x + 5 })).toBe(first);
+  const moved = steadyCrop(first, { ...wanted, x: wanted.x + 300 });
+  expect(moved).not.toBe(first);
+  expect(moved.side).toBeGreaterThan(wanted.side);
+});
+
+test("an older mask moves and grows with the body", () => {
+  const crop = { x: 100, y: 200, side: 400 };
+  const from = { top: { x: 300, y: 300 }, width: 100 };
+  expect(followBody(crop, from, from)).toEqual(crop);
+  expect(
+    followBody(crop, from, { top: { x: 340, y: 300 }, width: 200 }),
+  ).toEqual({ x: -60, y: 100, side: 800 });
+});
+
+test("light on old clothes is kept, but not beyond its limits", () => {
+  const colors = new Uint8ClampedArray(MASK_SIZE * MASK_SIZE * 4);
+  for (let i = 0; i < MASK_SIZE * MASK_SIZE; i += 1) {
+    colors.fill(i % MASK_SIZE < MASK_SIZE / 2 ? 230 : 40, i * 4, i * 4 + 3);
+  }
+  const row = (LIGHT_SIZE * LIGHT_SIZE) / 2;
+  const light = lightOnClothes(colors, () => true);
+  expect(light[row + 2]).toBeGreaterThan(140);
+  expect(light[row + LIGHT_SIZE - 3]).toBeLessThan(110);
+  expect(light[row + LIGHT_SIZE - 3]).toBeGreaterThanOrEqual(89);
+  expect([...new Set(lightOnClothes(colors, () => false))]).toEqual([128]);
+});
+
+test("trousers and long sleeves underneath are left alone", () => {
+  const { leftShoulder, leftElbow, leftWrist } = teePhoto.joints;
+  expect(careAround(teePhoto, { x: 0.5, y: 0.5 })).toBe(1);
+  expect(careAround(teePhoto, { x: 0.5, y: teePhoto.hemY })).toBe(0);
+  expect(careAround(teePhoto, leftShoulder, 1)).toBe(1);
+  expect(careAround(teePhoto, leftElbow, 1)).toBe(0);
+  expect(careAround(teePhoto, leftWrist, 1)).toBe(0);
+  expect(upperLegs(standing())).toHaveLength(2);
+  expect(upperLegs(standing({ leftHip: hidden }))).toHaveLength(0);
+
+  const pose = standing();
+  const short = readSilhouette(maskOf(pose, 88), pose);
+  const long = { ...short, sleeves: [null, null] as [null, null] };
+  const sleeves = (seen: typeof short) =>
+    armParts(teePhoto, pose, seen).map(({ sleeve }) => sleeve);
+  expect(Math.max(...sleeves(short))).toBe(0);
+  // Both parts of both arms, but not the hands.
+  expect(sleeves(long).filter((sleeve) => sleeve > 0)).toHaveLength(4);
 });
 
 test("odd poses never break the fabric", () => {
@@ -291,20 +439,29 @@ test("odd poses never break the fabric", () => {
     standing({ leftElbow: { x: 600, y: 250 }, leftWrist: { x: 600, y: 250 } }),
     standing({ leftHip: hidden, rightHip: hidden, leftElbow: hidden }),
   ]) {
+    const seen = readSilhouette(maskOf(standing(), 88), pose);
     for (const photo of [teePhoto, hoodiePhoto]) {
-      const fit = fitPhoto(photo, pose, tee, {});
-      for (const x of [0, 0.25, 0.5, 0.75, 1]) {
-        for (const y of [0, 0.3, 0.6, 1]) {
-          const places = [
-            fit.body({ x, y }),
-            fit.sleeve({ x, y }, 1),
-            fit.sleeve({ x, y }, -1),
-          ];
-          for (const place of places) {
-            expect(Number.isFinite(place.x) && Number.isFinite(place.y)).toBe(
-              true,
-            );
-          }
+      const fit = fitPhoto(photo, pose, tee, {}, seen);
+      const places = [0, 0.25, 0.5, 0.75, 1].flatMap((x) =>
+        [0, 0.3, 0.6, 1].flatMap((y) => [
+          fit.body({ x, y }),
+          fit.sleeve({ x, y }, 1),
+          fit.sleeve({ x, y }, -1),
+        ]),
+      );
+      const arms = armParts(photo, pose, seen).flatMap(({ from, to }) => [
+        from,
+        to,
+      ]);
+      for (const { x, y } of [...places, ...arms]) {
+        expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+      }
+      for (const point of [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+      ]) {
+        for (const side of [undefined, 1, -1] as const) {
+          expect(Number.isFinite(careAround(photo, point, side))).toBe(true);
         }
       }
     }
