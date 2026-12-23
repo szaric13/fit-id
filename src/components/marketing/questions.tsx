@@ -9,7 +9,7 @@ const questions = [
   {
     question: "Can I use FIT ID now?",
     answer:
-      "Partly. FIT ID is in development. You can create an account now, and the profile, catalogs and size guidance will follow step by step.",
+      "Yes, as a development version. You can save your measurements, get size suggestions for demo products, keep a wardrobe and try clothes in the live mirror. No real brand is connected yet.",
   },
   {
     question: "Will the suggested size always be right?",
@@ -17,9 +17,9 @@ const questions = [
       "No. A suggestion depends on how accurately you measured and on what the store publishes about the garment. FIT ID will show its confidence and list what is missing.",
   },
   {
-    question: "What will happen to my measurements and photos?",
+    question: "What happens to my measurements and photos?",
     answer:
-      "The product is being designed so that only you can see them, and so that you can export or delete them. They will not be used to train models by default.",
+      "Only you see them in FIT ID, and you can download or delete everything in Settings. They are not used to train AI. The live mirror works on your device, so its camera picture is never sent to us.",
   },
 ];
 

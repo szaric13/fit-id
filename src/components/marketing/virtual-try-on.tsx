@@ -11,13 +11,13 @@ export function VirtualTryOn() {
       <div className="page-gutter section-space flex flex-col justify-center lg:col-span-5">
         <h2 className="text-title">See the piece on you before you order.</h2>
         <p className="text-lead mt-6 max-w-md text-graphite-foreground/80">
-          Choose a photo of yourself and a product, and Virtual Try-On will
-          create a picture of you wearing it. Your photos stay private, and you
-          decide what to keep or delete.
+          Stand in front of your camera, and the live mirror draws clothes that
+          move with you. It runs on your own device, so nobody else receives the
+          picture.
         </p>
         <p className="mt-10 max-w-md border-t border-graphite-foreground/25 pt-5 leading-relaxed text-graphite-foreground/80">
-          Planned for a later release. A try-on image is a visual simulation,
-          not a guarantee of fit.
+          AI pictures from a photo are planned for later. The mirror gives an
+          idea of width and length, not a guarantee of fit.
         </p>
       </div>
       <Reveal className="lg:col-span-7">
