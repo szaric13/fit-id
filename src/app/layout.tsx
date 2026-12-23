@@ -16,6 +16,8 @@ const bodoni = Bodoni_Moda({
 });
 
 export const metadata: Metadata = {
+  // The legal texts are drafts. Remove this line at the public launch.
+  robots: { index: false, follow: false },
   title: {
     default: "FIT ID | Your body. Your fit. Your wardrobe.",
     template: "%s | FIT ID",

@@ -66,3 +66,13 @@ test("redirects keep the public address behind a hosting proxy", async ({
   );
   expect(target.href).toBe("https://fit-id.onrender.com/login?next=%2Fapp");
 });
+
+test("search engines are asked not to list the unfinished site", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "noindex, nofollow",
+  );
+});
