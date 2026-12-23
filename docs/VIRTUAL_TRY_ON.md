@@ -82,7 +82,7 @@ npm run catalog:demo-try-on
 
 1. Instaliraj i pokreni servis po uputstvu u `services/try-on/README.md`.
 2. U `.env.local` upiši `TRY_ON_PROVIDER=local`.
-3. Prvo isprobaj demo majicu. Zatim fotografiši svoju odeću ravno na jednobojnoj podlozi. Slika mora biti na `https` adresi, na primer u javnom GitHub repozitorijumu ili Supabase bucket-u. Na slici odeće ne sme biti osoba ni privatan podatak.
+3. Prvo isprobaj **Everyday Cotton T-Shirt** ili **Heavyweight Hoodie** iz demo kataloga (`npm run catalog:demo`). Zatim fotografiši svoju odeću ravno na jednobojnoj podlozi. Slika mora biti na `https` adresi, na primer u javnom GitHub repozitorijumu ili Supabase bucket-u. Na slici odeće ne sme biti osoba ni privatan podatak.
 4. Uvezi komad kroz CSV sa `image_try_on` = `yes`.
 5. Zabeleži kvalitet na bar 10 slika pre odluke o plaćenom servisu.
 
