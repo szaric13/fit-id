@@ -24,8 +24,6 @@ import {
 } from "@/lib/try-on/queries";
 
 const MINUTE = 60_000;
-/** Finished pictures wait at the provider for an hour, so this is safe. */
-const GIVE_UP_AFTER = 15 * MINUTE;
 
 const problem = (message: string): FormState => ({ status: "error", message });
 const SWITCHED_OFF = problem("Virtual Try-On is not available right now.");
@@ -264,7 +262,9 @@ export async function checkTryOn(sessionId: string): Promise<boolean> {
     // Usually a short outage. The next check tries again until time runs out.
     tryOnError("check", cause as Error);
   }
-  return age > GIVE_UP_AFTER ? finish(failure("timed_out")) : false;
+  return age > provider.giveUpAfter * MINUTE
+    ? finish(failure("timed_out"))
+    : false;
 }
 
 export async function keepTryOn(

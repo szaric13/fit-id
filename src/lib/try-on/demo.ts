@@ -22,6 +22,8 @@ export const demoProvider: TryOnProvider = {
   consent:
     "I agree that FIT ID stores my photo for this demo. It is not sent to anyone.",
   handling: [],
+  duration: "This takes a few seconds.",
+  giveUpAfter: 15,
   secret: "demo",
   submit: async () => `demo-${Date.now()}`,
   check: async (job) =>

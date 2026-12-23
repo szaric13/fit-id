@@ -3,7 +3,10 @@ import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { tryOnImage } from "../src/lib/try-on/definitions";
-import { createFashnProvider } from "../src/lib/try-on/fashn";
+import {
+  createFashnProvider,
+  createLocalProvider,
+} from "../src/lib/try-on/fashn";
 import { preparePhoto } from "../src/lib/try-on/images";
 import { openJob, sealJob } from "../src/lib/try-on/job-seal";
 
@@ -210,4 +213,13 @@ test("understands every FASHN status", async () => {
   await withFashn({ status: 503, body: {} }, async (fashn) => {
     await expect(fashn.check("abc-1")).rejects.toThrow();
   });
+});
+
+test("the free local service names no other company", () => {
+  const local = createLocalProvider({ apiKey: "k", baseUrl: "http://x" });
+  const paid = createFashnProvider({ apiKey: "k" });
+  expect(local.id).not.toBe(paid.id);
+  expect(local.consent).toContain("No other company receives it");
+  expect(paid.consent).toContain("FASHN LTD");
+  expect(local.giveUpAfter).toBeGreaterThan(paid.giveUpAfter);
 });

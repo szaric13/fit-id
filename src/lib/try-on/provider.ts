@@ -19,6 +19,10 @@ export type TryOnProvider = {
   consent: string;
   /** What this provider does with the photo, shown above the agreement. */
   handling: string[];
+  /** How long a picture usually takes, shown while the visitor waits. */
+  duration: string;
+  /** Minutes after which an unfinished picture counts as failed. */
+  giveUpAfter: number;
   /** Protects job numbers that are kept in the database. */
   secret: string;
   /** Hands over the images and returns the job number. Throws on failure. */

@@ -11,6 +11,7 @@ import { getProduct } from "@/lib/catalog/queries";
 import { formatDate } from "@/lib/format-date";
 import { getSuggestedSizes } from "@/lib/sizing/queries";
 import { deleteTryOn } from "@/lib/try-on/actions";
+import { getTryOnProvider } from "@/lib/try-on/config";
 import {
   RESULT_DAYS,
   tryOnErrors,
@@ -39,6 +40,7 @@ export default async function TryOnPicturePage({
     Date.parse(session.created_at) + RESULT_DAYS * DAY,
   ).toISOString();
   const isDemo = session.provider === "demo";
+  const provider = getTryOnProvider();
 
   return (
     <>
@@ -69,10 +71,11 @@ export default async function TryOnPicturePage({
         {session.status === "processing" ? (
           <>
             <p>
-              Your picture is being made. This usually takes under a minute.
+              Your picture is being made.{" "}
+              {provider?.id === session.provider ? provider.duration : null}
             </p>
             <p className="mt-2 text-base text-muted-foreground">
-              Keep this page open, or come back within an hour.
+              Keep this page open. A finished picture waits for an hour.
             </p>
           </>
         ) : null}

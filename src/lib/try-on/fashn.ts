@@ -49,6 +49,8 @@ export function createFashnProvider({
       "FASHN says that it keeps the finished picture for up to an hour and does not train AI on your photo.",
       "FASHN keeps a record that a picture was made. FIT ID cannot delete that record for you.",
     ],
+    duration: "This usually takes under a minute.",
+    giveUpAfter: 15,
     secret: apiKey,
 
     async submit({ person, garmentUrl, kind }) {
@@ -102,5 +104,25 @@ export function createFashnProvider({
             : (errorNames[error?.name ?? ""] ?? "provider_unavailable"),
       };
     },
+  };
+}
+
+/**
+ * The free service in services/try-on. It runs the open FASHN model on one's
+ * own computer and answers in the same format, so only the texts differ.
+ */
+export function createLocalProvider({
+  apiKey,
+  baseUrl,
+}: Required<FashnOptions>): TryOnProvider {
+  return {
+    ...createFashnProvider({ apiKey, baseUrl }),
+    id: "local",
+    consent:
+      "I agree that FIT ID processes my photo with AI on its own computer to make the picture. No other company receives it.",
+    handling: [],
+    duration:
+      "On a computer without a suitable graphics card this can take half an hour or more.",
+    giveUpAfter: 180,
   };
 }
