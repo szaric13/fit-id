@@ -96,7 +96,9 @@ export async function rest(
     },
     body: body && JSON.stringify(body),
   });
-  return { status: response.status, body: await response.json() };
+  // Functions without a result answer with an empty body.
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 
 /** Saves body measurements without going through the forms. */

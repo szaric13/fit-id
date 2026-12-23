@@ -15,15 +15,19 @@ export const adminClient = () =>
     auth: { persistSession: false },
   });
 
+/** Points the maintenance commands at the local database, never elsewhere. */
+export const importEnvironment = () => ({
+  ...process.env,
+  NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
+  SUPABASE_SERVICE_ROLE_KEY: serviceKey,
+});
+
 /** Runs the real import command against the local database. */
 export async function runImport(...args: string[]) {
   const command = ["run", "-s", "catalog:import", "--", ...args];
-  const env = {
-    ...process.env,
-    NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
-    SUPABASE_SERVICE_ROLE_KEY: serviceKey,
-  };
-  return promisify(execFile)("npm", command, { env }).then(
+  return promisify(execFile)("npm", command, {
+    env: importEnvironment(),
+  }).then(
     ({ stdout }) => ({ ok: true, output: stdout }),
     (error: { stderr: string }) => ({ ok: false, output: error.stderr }),
   );
@@ -41,8 +45,11 @@ export async function productId(externalId: string) {
   return data.id;
 }
 
+/** Does not exist. Tests that show it have to answer the request. */
+export const testImageUrl = "https://images.fit-id.test/coat.jpg";
+
 /** A product of its own, so that a test can change it freely. */
-export async function createTestProduct() {
+export async function createTestProduct({ tryOnImage = false } = {}) {
   const admin = adminClient();
   const slug = `test-${randomUUID()}`;
   const { data: brand } = await admin
@@ -69,6 +76,18 @@ export async function createTestProduct() {
     .from("product_variants")
     .insert({ product_id: product.id, sku: "p-m", size_label: "M" })
     .throwOnError();
+  if (tryOnImage) {
+    await admin
+      .from("product_images")
+      .insert({
+        product_id: product.id,
+        image_url: testImageUrl,
+        alt: "Test coat",
+        rights: "Test image",
+        allows_try_on: true,
+      })
+      .throwOnError();
+  }
   return {
     id: product.id,
     hide: () =>

@@ -23,6 +23,8 @@ export default defineConfig({
     port,
     // A leftover server would serve files from an older build.
     reuseExistingServer: false,
+    // Stands in for the paid service: no AI, no cost, nothing leaves the machine.
+    env: { TRY_ON_PROVIDER: "demo" },
   },
   projects: [
     { name: "unit", testMatch: /.*\.unit\.ts/ },
@@ -48,7 +50,7 @@ export default defineConfig({
     },
     {
       name: "accounts",
-      testMatch: /(auth|fit-profile|smart-size|wardrobe)\.spec\.ts/,
+      testMatch: /(auth|fit-profile|smart-size|wardrobe|try-on)\.spec\.ts/,
       dependencies: ["setup"],
       use: desktop,
     },
