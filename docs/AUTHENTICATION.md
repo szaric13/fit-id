@@ -45,7 +45,26 @@
 
 - [ ] Dozvoliti pretraživačima da indeksiraju sajt (`robots` u `src/app/layout.tsx`).
 - [ ] Sopstveni SMTP servis za slanje emailova.
-- [ ] Ograničenje broja pokušaja po posetiocu. Zahtevi ka Supabase-u idu sa našeg servera, pa ograničenje po IP adresi vidi server, a ne posetioca.
-- [ ] Konačni Uslovi korišćenja i Politika privatnosti, uz novu `LEGAL_VERSION`.
-- [ ] Promena emaila, izvoz podataka i brisanje naloga.
-- [ ] Povlačenje marketing saglasnosti u podešavanjima.
+- [x] Ograničenje broja pokušaja po posetiocu i po nalogu (`src/lib/auth/attempt-limits.ts`).
+- [ ] Pravnik: pregled nacrta Uslova i Politike privatnosti, ime odgovorne osobe i kontakt, uz novu `LEGAL_VERSION`.
+- [x] Promena emaila, izvoz podataka i brisanje naloga (Settings).
+- [x] Povlačenje marketing saglasnosti u podešavanjima.
+
+## Zaštita od pogađanja lozinki
+
+| Radnja | Jedan posetilac | Jedan nalog |
+|---|---|---|
+| Prijava | 20 neuspešnih za 15 minuta | 60 za 15 minuta |
+| Registracija | 10 na sat | 5 na sat |
+| Reset lozinke i ponovno slanje potvrde | 10 na sat | 5 na sat |
+| Provera lozinke u Settings | 20 neuspešnih za 15 minuta | 10 za 15 minuta |
+
+- Uspešna prijava se ne računa. Granica po nalogu je viša, da jedan posetilac ne bi mogao da zaključa tuđ nalog.
+- Posetilac se prepoznaje po zaglavlju `CF-Connecting-IP`, koje upisuje Cloudflare ispred Render-a. `X-Forwarded-For` može da se lažira.
+- Brojači su u memoriji servera. To je dovoljno dok aplikacija radi kao jedan servis, a gube se kada se servis ugasi ili ponovo objavi. Za više servera treba zajedničko skladište.
+
+## Upravljanje nalogom
+
+- **Promena emaila** traži lozinku i potvrdu sa obe adrese. Zauzeta adresa dobija isti odgovor kao slobodna.
+- **Izvoz** je JSON sa svim podacima korisnika i linkovima ka slikama koji važe sat vremena.
+- **Brisanje naloga** traži lozinku. Baza dodatno proverava da je lozinka uneta u poslednjih 5 minuta i da u skladištu više nema fajlova korisnika.

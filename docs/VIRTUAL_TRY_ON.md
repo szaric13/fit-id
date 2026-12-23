@@ -1,4 +1,6 @@
-# FIT ID — Virtual Try-On
+# FIT ID — Virtual Try-On (AI slike)
+
+Odeća uživo pred kamerom je posebna funkcija, bez AI slika i bez servera: `docs/LIVE_MIRROR.md`.
 
 **Stanje (23. decembar 2026):** ceo tok radi, a prave AI slike mogu da se prave **besplatno na sopstvenom računaru**. Plaćen servis nije izabran. Dok `TRY_ON_PROVIDER` nije postavljen, funkcija je isključena.
 
@@ -96,4 +98,4 @@ npm run catalog:demo-try-on
 
 - Obuća nije podržana.
 - Ako korisnik zatvori stranicu i vrati se posle više od sat vremena, slika je kod FASHN-a već obrisana i mora da se napravi ponovo.
-- Jedna fotografija po korisniku: nova zamenjuje staru.
+- Jedna fotografija po korisniku: nova zamenjuje staru. Može da se otpremi ili slika kamerom, uz odbrojavanje.
