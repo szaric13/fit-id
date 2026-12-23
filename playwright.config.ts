@@ -24,7 +24,7 @@ export default defineConfig({
     // A leftover server would serve files from an older build.
     reuseExistingServer: false,
     // Stands in for the paid service: no AI, no cost, nothing leaves the machine.
-    env: { TRY_ON_PROVIDER: "demo" },
+    env: { TRY_ON_PROVIDER: "demo", SITE_URL: `http://localhost:${port}` },
   },
   projects: [
     { name: "unit", testMatch: /.*\.unit\.ts/ },

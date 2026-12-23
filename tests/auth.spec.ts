@@ -247,3 +247,64 @@ test("consents are recorded and private to their owner", async ({ page }) => {
   expect(remove.status).toBe(403);
   expect((await rest(null)).status).toBe(401);
 });
+
+/**
+ * The link of Supabase's standard email template. It passes through the auth
+ * server, which sends the visitor back with a code instead of our token.
+ */
+async function standardLink(address: string, subject: RegExp, type: string) {
+  const own = new URL(await linkFromEmail(address, subject), "http://x");
+  const query = new URLSearchParams({
+    token: own.searchParams.get("token_hash") ?? "",
+    type,
+    redirect_to: `${test.info().project.use.baseURL}${type === "signup" ? "/login" : "/reset-password"}`,
+  });
+  return `${supabaseUrl}/auth/v1/verify?${query}`;
+}
+
+test("a password reset also works with the standard email template", async ({
+  page,
+  browser,
+}) => {
+  const email = await createAccount(page);
+  await page.context().clearCookies();
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: /Send/ }).click();
+  const link = await standardLink(email, /Reset/, "recovery");
+  await page.goto(link);
+  await expect(page).toHaveURL(/\/reset-password\?code=/);
+
+  // Someone else who sees the address cannot use it without the cookie.
+  const stranger = await (await browser.newContext()).newPage();
+  await stranger.goto(page.url());
+  const choose = async (target: typeof page, value: string) => {
+    await target.getByLabel("New password", { exact: true }).fill(value);
+    await target.getByLabel("Repeat new password", { exact: true }).fill(value);
+    await target.getByRole("button", { name: "Save new password" }).click();
+  };
+  await choose(stranger, "stolen horse battery");
+  await expect(stranger.getByText(/browser where you asked/)).toBeVisible();
+
+  await choose(page, "a brand new password");
+  await expect(page).toHaveURL("/app");
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await submitLogin(page, email, "a brand new password");
+  await expect(page).toHaveURL("/app");
+
+  await page.context().clearCookies();
+  await page.goto(link);
+  await expect(page.getByText(/expired or was already used/)).toBeVisible();
+});
+
+test("a sign-up also works with the standard email template", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await submitSignUp(page, email);
+  await page.goto(await standardLink(email, /Confirm/, "signup"));
+  await expect(page.getByText(/Your email is confirmed/)).toBeVisible();
+  await submitLogin(page, email, password);
+  await expect(page).toHaveURL("/app");
+});
