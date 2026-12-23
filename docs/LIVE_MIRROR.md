@@ -16,26 +16,37 @@ Stranica `/app/try-on/live`. Korisnik stane pred kameru, a odeća prati njegovo 
 | `pose.ts` | Tačke tela i umirivanje podrhtavanja |
 | `fit.ts` | Širina i dužina iz mera |
 | `shape.ts` | Oblik šest kategorija odeće |
-| `photo-fit.ts` | Savijanje slike majice ili duksa oko tela i ruku |
-| `photo-layer.ts` | Brzo iscrtavanje tkanine (WebGL) |
+| `person-mask.ts` | AI maska: šta je kosa i lice, koža, odeća i pozadina |
+| `silhouette.ts` | Širina tela, okovratnik i dužina starih rukava, iz maske |
+| `photo-fit.ts` | Premeštanje odeće sa tela na slici na telo korisnika |
+| `photo-layer.ts`, `shaders.ts` | Sastavljanje slike na grafičkoj kartici (WebGL 2) |
 | `light.ts` | Svetlo i nijansa prostorije na odeći |
 | `draw.ts`, `colors.ts` | Crtanje, redosled slojeva i boje |
 | `pose-model.ts` | Učitavanje modela, prelazak na procesor kada je grafika spora |
 
-## Majice i duksevi kao tkanina
+## Majice i duksevi kao prava odeća
 
-Slika u `public/garments` je napravljena otvorenim AI modelom (`docs/IMAGE_CREDITS.md`). Ima četiri jednaka kvadrata u nijansama sive:
+Odeća nije slikana na podlozi, nego **na telu** AI osobe (`docs/IMAGE_CREDITS.md`). Zato već ima pravi pad i nabore. Zna se gde su toj osobi ramena, laktovi i kukovi, pa se svaki deo premešta na iste tačke korisnika.
 
-| | Levo | Desno |
-|---|---|---|
-| **Gore** | Svetlo i senke tkanine | Maska unutrašnjosti okovratnika |
-| **Dole** | Maska tela | Maska rukava |
+1. `pose_landmarker_lite` nalazi zglobove, a `selfie_multiclass` (oba MediaPipe, Apache 2.0) deli sliku na kosu, lice, kožu, odeću i pozadinu.
+2. Iz maske se meri širina tela levo i desno, visina okovratnika i dokle idu stari rukavi. Odeća nikad nije uža od tela.
+3. Kosa, lice i šake su uvek ispred. Duga kosa pada preko majice.
+4. Stara odeća koja viri spolja briše se bojom pozadine pored nje. Između ruke i tela pozadina se ne vidi, pa se tu širi nova tkanina.
+5. Dodaju se senke od brade, rukava i šaka, svetlo sa stare odeće i blagi šum kamere.
 
+Slika u `public/garments` ima šest kvadrata u nijansama sive:
+
+| | Prvi | Drugi | Treći |
+|---|---|---|---|
+| **Gore** | Svetlo i senke tkanine | Trup | Rukavi |
+| **Dole** | Otvor za vrat | Mekoća šava na ramenu | Prazno |
+
+- Maske čuvaju **udaljenost do ivice**: polovina sive je sama ivica. Zato su čuvane bez gubitaka.
 - Boja se dodaje pri crtanju, pa jedna slika služi za sve boje.
-- Redosled je kao u stvarnosti: zadnji deo okovratnika, glava, telo odeće, gole ruke, rukavi, šake.
 - `photoFor` određuje sliku: sve majice koriste `tee`, a trikotaža sa „hoodie“ ili „hooded“ u nazivu `hoodie`.
 - Nova slika dobija nov broj u nazivu, jer pregledač staru čuva godinu dana.
-- Kada WebGL ne radi ili se slika ne učita, ostaje crtež.
+- Kada WebGL 2 ne radi ili se nešto ne učita, ostaje crtež.
+- **Spor uređaj:** maska se računa ređe, a između se pomera zajedno sa telom. Slika je najviše 960 tačaka po dužoj strani.
 
 ## Privatnost
 
@@ -48,9 +59,11 @@ Slika u `public/garments` je napravljena otvorenim AI modelom (`docs/IMAGE_CREDI
 ## Ograničenja
 
 - Prikaz je crtež ili AI tkanina po kategoriji, boji i merama, a ne slika pravog komada. Nije dokaz pristajanja, i to piše na stranici.
-- Stara odeća može da proviri kod okovratnika i ispod kratkih rukava. Najbolje izgleda preko uske majice.
+- Najbolje izgleda preko uske odeće. Dugačka stara majica viri ispod nove, a preko dugih rukava majica izgleda kao da je obučena preko njih.
+- Bez grafičkog ubrzanja radi sporo: na našoj mašini bez grafičke kartice 2–4 slike u sekundi. Na telefonu nije izmereno.
+- Okrenuto telo i brzi pokreti su slabiji od mirnog stajanja spreda.
 - Najbolje radi kada osoba stoji licem ka kameri. Za pantalone moraju da se vide noge.
 - Jedna osoba u kadru. Dugačka kosa ostaje iza odeće.
-- Prvo pokretanje preuzima oko 20 MB. Posle toga pregledač čuva fajlove.
+- Prvo pokretanje preuzima oko 35 MB. Posle toga pregledač čuva fajlove.
 - Obuća nije podržana.
 - Isprobano na fotografijama i snimku tri osobe u Chromium pregledaču. Vlasnik je potvrdio da radi i na njegovom telefonu (23. decembar 2026, model nije zabeležen). **Drugi telefoni i Safari još nisu isprobani.**
