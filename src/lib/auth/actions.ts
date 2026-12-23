@@ -122,7 +122,12 @@ export async function resendConfirmation(
     options: { emailRedirectTo: absoluteUrl("/login") },
   });
   if (error) return failure("resend", error, email);
-  return { status: "success", email, message: "We sent a new link." };
+  return {
+    status: "success",
+    email,
+    message:
+      "If this email still has to be confirmed, a new link is on its way.",
+  };
 }
 
 export async function confirmEmail(

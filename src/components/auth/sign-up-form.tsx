@@ -25,6 +25,23 @@ export function SignUpForm() {
             If {state.email} can be used for a new account, a confirmation link
             is on its way. It works for one hour.
           </p>
+          <p className="mt-4 leading-relaxed text-muted-foreground">
+            Already have an account with this email? Then no email will come.{" "}
+            <Link
+              href="/login"
+              className="text-foreground underline underline-offset-4"
+            >
+              Log in
+            </Link>{" "}
+            or{" "}
+            <Link
+              href="/forgot-password"
+              className="text-foreground underline underline-offset-4"
+            >
+              set a new password
+            </Link>
+            .
+          </p>
         </div>
         <ResendConfirmation email={state.email} />
       </div>
