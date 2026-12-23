@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  accessToken,
   countEmails,
   createAccount,
   linkFromEmail,
@@ -66,7 +67,7 @@ test("opening a confirmation link does not use it up, confirming does", async ({
   await page.goto(link);
   await page.goto(link);
   await page.getByRole("button", { name: "Confirm email" }).click();
-  await expect(page).toHaveURL("/app");
+  await expect(page).toHaveURL("/app/fit-id");
   await page.goto(link);
   await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(page.getByText(/expired or was already used/)).toBeVisible();
@@ -203,18 +204,6 @@ test("the session cookie is hidden from scripts", async ({ page }) => {
 });
 
 test("consents are recorded and private to their owner", async ({ page }) => {
-  const signIn = async (email: string) => {
-    const response = await fetch(
-      `${supabaseUrl}/auth/v1/token?grant_type=password`,
-      {
-        method: "POST",
-        headers: { apikey: supabaseKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      },
-    );
-    const { access_token, user } = await response.json();
-    return { token: access_token as string, id: user.id as string };
-  };
   const rest = (token: string | null, query = "", init: RequestInit = {}) =>
     fetch(`${supabaseUrl}/rest/v1/user_consents${query}`, {
       ...init,
@@ -229,8 +218,8 @@ test("consents are recorded and private to their owner", async ({ page }) => {
   await logOut(page);
   await expect(page).toHaveURL("/");
   const emailB = await createAccount(page);
-  const a = await signIn(emailA);
-  const b = await signIn(emailB);
+  const a = await accessToken(emailA);
+  const b = await accessToken(emailB);
 
   const own = await (await rest(a.token)).json();
   expect(

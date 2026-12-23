@@ -39,6 +39,10 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...use, storageState: "tests/.auth/user.json" },
     })),
-    { name: "auth", testMatch: /auth\.spec\.ts/, use: desktop },
+    {
+      name: "accounts",
+      testMatch: /(auth|fit-profile)\.spec\.ts/,
+      use: desktop,
+    },
   ],
 });

@@ -1,7 +1,8 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { expectQualityPage } from "./helpers/page-quality";
 
-for (const path of ["/app", "/app/wardrobe", "/app/settings"]) {
+for (const path of ["/app", "/app/fit-id", "/app/wardrobe", "/app/settings"]) {
   test(`${path} is accessible and fits the viewport`, async ({ page }) => {
     await expectQualityPage(page, path);
   });
@@ -34,4 +35,12 @@ test("a signed-in visitor skips the login page", async ({ page }) => {
 test("an unknown app section shows the not-found page", async ({ page }) => {
   const response = await page.goto("/app/does-not-exist");
   expect(response?.status()).toBe(404);
+});
+
+test("an open measurement form is accessible", async ({ page }) => {
+  await page.goto("/app/fit-id");
+  await page.getByRole("button", { name: /^Chest/ }).click();
+  await expect(page.getByLabel("Chest (cm)")).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id, nodes }) => [id, nodes[0]?.html])).toEqual([]);
 });

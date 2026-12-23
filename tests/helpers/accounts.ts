@@ -52,7 +52,7 @@ export async function createAccount(page: Page, email = newEmail()) {
   await submitSignUp(page, email);
   await page.goto(await linkFromEmail(email, /Confirm/));
   await page.getByRole("button", { name: "Confirm email" }).click();
-  await expect(page).toHaveURL("/app");
+  await expect(page).toHaveURL("/app/fit-id");
   return email;
 }
 
@@ -60,4 +60,18 @@ export async function submitLogin(page: Page, email: string, secret: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(secret);
   await page.getByRole("button", { name: "Log in" }).click();
+}
+
+/** Signs in straight at the API, the way an attacker with an account could. */
+export async function accessToken(email: string) {
+  const response = await fetch(
+    `${supabaseUrl}/auth/v1/token?grant_type=password`,
+    {
+      method: "POST",
+      headers: { apikey: supabaseKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    },
+  );
+  const { access_token, user } = await response.json();
+  return { token: access_token as string, id: user.id as string };
 }
