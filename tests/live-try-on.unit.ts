@@ -337,7 +337,7 @@ function maskOf(pose: Pose, half: number, sleeveEnd = 0.6): PersonMask {
 
 test("the mask gives the outline, the collar and the old sleeves", () => {
   const pose = standing();
-  const { halves, collar, neck, sleeves } = readSilhouette(
+  const { halves, shoulders, collar, neck, sleeves } = readSilhouette(
     maskOf(pose, 88),
     pose,
   );
@@ -345,7 +345,20 @@ test("the mask gives the outline, the collar and the old sleeves", () => {
   expect(halves.right[1]).toBeCloseTo(0.44, 1);
   expect(collar).toBeCloseTo(-0.1, 1);
   expect(neck[0]).toBeCloseTo(0.17, 1);
+  expect(shoulders[0]).toBeCloseTo(0.1, 1);
   expect(sleeves[0]).toBeCloseTo(0.6, 1);
+
+  // The garment rests on the shoulders, also when they are higher.
+  const seen = readSilhouette(maskOf(pose, 88), pose);
+  const onShoulder = (height: number) =>
+    fitPhoto(
+      teePhoto,
+      pose,
+      tee,
+      {},
+      { ...seen, shoulders: [height, height] },
+    ).body({ x: 0.71, y: 0.06 }).y;
+  expect(onShoulder(0.26)).toBeLessThan(onShoulder(0.18) - 10);
 
   // A wider body gets a wider garment, on both sides.
   const side = { x: 0.75, y: 0.6 };
@@ -363,6 +376,7 @@ test("the mask gives the outline, the collar and the old sleeves", () => {
 test("an outline changes slowly and survives missing parts", () => {
   const seen = {
     halves: { left: [0.4, 0.4, null], right: [0.4, null, 0.5] },
+    shoulders: [0.18, null] as [number | null, number | null],
     collar: null,
     neck: [0.2, null] as [number | null, number | null],
     sleeves: [null, 0.6] as [number | null, number | null],
@@ -370,6 +384,7 @@ test("an outline changes slowly and survives missing parts", () => {
   expect(smoothSilhouette(null, seen)).toBe(seen);
   const next = smoothSilhouette(seen, {
     halves: { left: [0.8, null, 0.5], right: [null, 0.4, 0.5] },
+    shoulders: [null, 0.2],
     collar: -0.1,
     neck: [null, 0.2],
     sleeves: [0.5, null],
