@@ -15,4 +15,4 @@ Made on 23 December 2026 with [Stable Diffusion XL](https://huggingface.co/stabi
 | File | Used in |
 |---|---|
 | `public/garments/tee-1.webp`, `public/garments/hoodie-1.webp` | Fabric in the live mirror |
-| `data/demo/images/demo-tee.jpg`, `data/demo/images/demo-hoodie.jpg` | Demo products and Virtual Try-On |
+| `data/demo/images/demo-tee-navy.jpg`, `data/demo/images/demo-hoodie-sand.jpg` | Demo products and Virtual Try-On |
