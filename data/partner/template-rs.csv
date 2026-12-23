@@ -1,0 +1,3 @@
+external_id,market,name,description,category,department,cut,material,stretch,product_url,source_updated_at,sku,size,color,price,currency,availability,chest_cm,waist_cm,hips_cm,shoulder_width_cm,sleeve_length_cm,inseam_cm,thigh_cm,length_cm
+EXAMPLE-01,RS,Example coat (replace this row),Short description.,outerwear,men,regular,"70% wool, 30% polyester",none,https://example.com/coat,2026-12-20T09:00:00Z,EXAMPLE-01-S,S,Graphite,10000,RSD,in_stock,108,,,46.0,64.0,,,104.0
+EXAMPLE-01,RS,Example coat (replace this row),Short description.,outerwear,men,regular,"70% wool, 30% polyester",none,https://example.com/coat,2026-12-20T09:00:00Z,EXAMPLE-01-M,M,Graphite,10000,RSD,in_stock,112,,,47.2,64.8,,,105.5
