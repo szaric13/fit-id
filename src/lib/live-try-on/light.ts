@@ -15,7 +15,7 @@ export function lightFrom(pixels: Uint8ClampedArray): Light {
   }
   const [r, g, b] = sums.map((sum) => (sum * 4) / pixels.length / 255);
   const level = (r + g + b) / 3;
-  const strength = clamp(0.62 + level * 0.75, 0.62, 1.05);
+  const strength = clamp(0.7 + level * 0.6, 0.7, 1.1);
   const tint = (part: number) =>
     strength * clamp(1 + (part / Math.max(level, 0.05) - 1) * 0.35, 0.88, 1.12);
   return [tint(r), tint(g), tint(b)];

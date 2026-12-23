@@ -11,18 +11,40 @@ import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { colorFor } from "@/lib/live-try-on/colors";
-import { drawFrame, drawPhotoFrame } from "@/lib/live-try-on/draw";
+import { drawFrame } from "@/lib/live-try-on/draw";
 import type { LiveBody } from "@/lib/live-try-on/fit";
 import { createLightReader } from "@/lib/live-try-on/light";
-import { fitPhoto, garmentPhotos } from "@/lib/live-try-on/photo-fit";
+import {
+  cropAround,
+  followBody,
+  steadyCrop,
+  type Crop,
+  type PersonMask,
+} from "@/lib/live-try-on/person-mask";
+import {
+  armParts,
+  fitPhoto,
+  garmentPhotos,
+  upperLegs,
+} from "@/lib/live-try-on/photo-fit";
 import {
   createPhotoLayer,
   type PhotoLayer,
 } from "@/lib/live-try-on/photo-layer";
 import { readPose, smoothPose, type Pose } from "@/lib/live-try-on/pose";
-import { loadPoseReader, type PoseReader } from "@/lib/live-try-on/pose-model";
+import {
+  loadPersonReader,
+  loadPoseReader,
+  type PersonReader,
+  type PoseReader,
+} from "@/lib/live-try-on/pose-model";
 import type { LiveProduct } from "@/lib/live-try-on/products";
-import { garmentShape } from "@/lib/live-try-on/shape";
+import { garmentShape, readFrame } from "@/lib/live-try-on/shape";
+import {
+  readSilhouette,
+  smoothSilhouette,
+  type Silhouette,
+} from "@/lib/live-try-on/silhouette";
 
 const hints = {
   person: "Step into the picture, facing the camera.",
@@ -34,8 +56,10 @@ type Hint = keyof typeof hints;
 /** Frames in a row before a hint appears, so that it does not flicker. */
 const HINT_AFTER = 12;
 const TIMER_SECONDS = 5;
-/** Drawing that takes longer than this many milliseconds gets a break. */
-const SLOW_DRAWING = 30;
+/** Longest side of the picture. More would only slow phones down. */
+const MAX_SIDE = 960;
+/** A mask that takes longer than this many milliseconds is used repeatedly. */
+const SLOW_MASK = 90;
 
 type LiveMirrorProps = {
   products: LiveProduct[];
@@ -52,6 +76,9 @@ export function LiveMirror({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const readerRef = useRef<PoseReader | null>(null);
   const photoLayerRef = useRef<PhotoLayer | null>(null);
+  const personRef = useRef<
+    PersonReader | "loading" | "failed" | "closed" | null
+  >(null);
 
   const [productId, setProductId] = useState(
     products.some(({ id }) => id === initialProductId)
@@ -70,6 +97,7 @@ export function LiveMirror({
     product.sizes[Math.floor((product.sizes.length - 1) / 2)];
 
   const [loading, setLoading] = useState(false);
+  const [fabricLoading, setFabricLoading] = useState(false);
   const [message, setMessage] = useState<string>();
   const [hint, setHint] = useState<Hint | null>(null);
   const [countdown, setCountdown] = useState(0);
@@ -93,6 +121,17 @@ export function LiveMirror({
     if (!isOn || !fabric) return;
     photoLayerRef.current ??= createPhotoLayer();
     photoLayerRef.current?.load(fabric);
+    if (!photoLayerRef.current || personRef.current) return;
+    personRef.current = "loading";
+    loadPersonReader().then(
+      (reader) => {
+        if (personRef.current === "loading") personRef.current = reader;
+        else reader.close();
+      },
+      () => {
+        if (personRef.current === "loading") personRef.current = "failed";
+      },
+    );
   }, [isOn, fabric]);
 
   async function open(wanted: Facing) {
@@ -123,8 +162,16 @@ export function LiveMirror({
     let frame = 0;
     let lastTime = -1;
     let restUntil = 0;
-    let pauseUntil = 0;
+    let crop: Crop | null = null;
+    let silhouette: Silhouette | null = null;
+    /** The latest mask, where the body was then, and when to look again. */
+    let known: {
+      mask: PersonMask;
+      place: ReturnType<typeof readFrame>;
+      until: number;
+    } | null = null;
     const readLight = createLightReader();
+    let exact: Pose | null = null;
     let pose: Pose | null = null;
     let waiting: Hint | null = null;
     let waited = 0;
@@ -132,9 +179,13 @@ export function LiveMirror({
     const draw = () => {
       frame = requestAnimationFrame(draw);
       if (!video.videoWidth || video.currentTime === lastTime) return;
-      if (performance.now() < pauseUntil) return;
       lastTime = video.currentTime;
-      const { videoWidth: width, videoHeight: height } = video;
+      const shrink = Math.min(
+        MAX_SIDE / Math.max(video.videoWidth, video.videoHeight),
+        1,
+      );
+      const width = Math.round(video.videoWidth * shrink);
+      const height = Math.round(video.videoHeight * shrink);
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -150,32 +201,71 @@ export function LiveMirror({
       if (looks) {
         const { landmarks, took } = reader.read(video);
         restUntil = performance.now() + took;
-        pose = landmarks
-          ? smoothPose(pose, readPose(landmarks, width, height))
-          : null;
+        exact = landmarks ? readPose(landmarks, width, height) : null;
+        pose = exact && smoothPose(pose, exact);
+        if (!exact) known = null;
       }
       const current = latest.current;
       const result = pose
         ? garmentShape(pose, current.garment, current.body)
         : null;
-      const started = performance.now();
       const size = { width, height };
       const color = colorFor(current.color ?? null);
       const layer = photoLayerRef.current;
+      const person = personRef.current;
       const { fabric } = current;
-      if (pose && result?.visible && fabric && layer?.has(fabric)) {
+      const isDrawn =
+        !fabric || !layer || person === "failed" || person === "closed";
+      const state = isDrawn ? "failed" : layer.state(fabric);
+      const isLoading =
+        state !== "failed" &&
+        (state === "loading" || !person || person === "loading");
+      setFabricLoading(isLoading);
+      if (isLoading) {
+        drawFrame(context, video, size, null);
+      } else if (
+        exact &&
+        pose &&
+        result?.visible &&
+        fabric &&
+        layer &&
+        state === "ready" &&
+        person &&
+        typeof person === "object"
+      ) {
+        // Fabric is shown only on the very picture that the models looked at.
+        // Otherwise it would swim behind a moving person.
+        if (!looks) return;
+        const started = performance.now();
         const photo = garmentPhotos[fabric];
-        const fit = fitPhoto(photo, pose, current.garment, current.body);
-        const look = { color, light: readLight(video, started) };
-        drawPhotoFrame(
-          context,
-          video,
+        const { top: chest, width: unit, down } = readFrame(pose);
+        // Not the calmed pose, which stays behind a little.
+        const place = readFrame(exact);
+        if (!known || started >= known.until) {
+          crop = steadyCrop(crop, cropAround(pose, size));
+          const { mask, took } = person.read(video, crop, size);
+          silhouette = smoothSilhouette(silhouette, readSilhouette(mask, pose));
+          const pause = took > SLOW_MASK ? took * 1.5 : 0;
+          known = { mask, place, until: performance.now() + pause };
+        }
+        const mask = {
+          ...known.mask,
+          crop: followBody(known.mask.crop, known.place, place),
+        };
+        const worn = layer.render(fabric, {
+          camera: video,
           size,
-          pose,
-          result.shape,
-          photo.longSleeves,
-          (part) => layer.render(fabric, fit, look, size, part),
-        );
+          fit: fitPhoto(photo, pose, current.garment, current.body, silhouette),
+          mask,
+          arms: armParts(photo, pose, silhouette),
+          legs: upperLegs(pose),
+          chest,
+          unit,
+          down,
+          color,
+          light: readLight(video, started),
+        });
+        context.drawImage(worn, 0, 0);
       } else {
         drawFrame(
           context,
@@ -184,8 +274,6 @@ export function LiveMirror({
           result?.visible ? { shape: result.shape, color } : null,
         );
       }
-      const drawing = performance.now() - started;
-      pauseUntil = drawing > SLOW_DRAWING ? started + drawing * 2 : 0;
 
       if (!looks) return;
       const needs = result
@@ -201,16 +289,20 @@ export function LiveMirror({
     return () => cancelAnimationFrame(frame);
   }, [isOn, videoRef]);
 
-  // The model holds memory outside of React until it is closed.
-  useEffect(
-    () => () => {
+  // The models hold memory outside of React until they are closed.
+  useEffect(() => {
+    if (personRef.current === "closed") personRef.current = null;
+    return () => {
       readerRef.current?.close();
       readerRef.current = null;
       photoLayerRef.current?.close();
       photoLayerRef.current = null;
-    },
-    [],
-  );
+      if (personRef.current && typeof personRef.current === "object") {
+        personRef.current.close();
+      }
+      personRef.current = "closed";
+    };
+  }, []);
   useEffect(
     () => () => {
       if (photo) URL.revokeObjectURL(photo);
@@ -290,8 +382,8 @@ export function LiveMirror({
         </div>
         <p role="status" className="mt-4 min-h-6 leading-relaxed">
           {message ??
-            (isOn && loading
-              ? "Loading the clothes. The first time this is about 20 MB."
+            (isOn && (loading || fabricLoading)
+              ? "Loading the clothes. The first time this is about 35 MB."
               : isOn && hint
                 ? hints[hint]
                 : null)}

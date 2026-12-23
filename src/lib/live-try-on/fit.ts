@@ -20,7 +20,7 @@ export type LiveBody = {
 const cutWidths = { slim: 1.02, regular: 1.1, relaxed: 1.2, oversized: 1.34 };
 
 /** Length from the shoulders, where 1 reaches the hip joints. */
-const usualLengths: Record<LiveCategory, number> = {
+export const usualLengths: Record<LiveCategory, number> = {
   tshirts: 1.24,
   shirts: 1.32,
   knitwear: 1.18,

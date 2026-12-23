@@ -48,14 +48,14 @@ export type ShapeResult =
 export type Side = 1 | -1;
 const sides: Side[] = [1, -1];
 
-const isVisible = (...joints: Joint[]) =>
+export const isVisible = (...joints: Joint[]) =>
   joints.every(({ visibility }) => visibility >= 0.5);
 
 export const add = (a: Point, b: Point, scale = 1): Point => ({
   x: a.x + b.x * scale,
   y: a.y + b.y * scale,
 });
-const between = (a: Point, b: Point, share = 0.5): Point => ({
+export const between = (a: Point, b: Point, share = 0.5): Point => ({
   x: a.x + (b.x - a.x) * share,
   y: a.y + (b.y - a.y) * share,
 });
@@ -339,7 +339,10 @@ function forearm(pose: Pose, frame: Frame, side: Side, room: number): Part {
 }
 
 /** An arm behind the back stays behind the garment. */
-function isInFront(pose: Pose, { wrist, seen }: ReturnType<typeof readArm>) {
+export function isInFront(
+  pose: Pose,
+  { wrist, seen }: ReturnType<typeof readArm>,
+) {
   const depth = (pose.leftShoulder.z + pose.rightShoulder.z) / 2;
   return seen && wrist.z <= depth;
 }
