@@ -50,7 +50,8 @@ export default defineConfig({
     },
     {
       name: "accounts",
-      testMatch: /(auth|fit-profile|smart-size|wardrobe|try-on)\.spec\.ts/,
+      testMatch:
+        /(auth|fit-profile|smart-size|wardrobe|try-on|account)\.spec\.ts/,
       dependencies: ["setup"],
       use: desktop,
     },

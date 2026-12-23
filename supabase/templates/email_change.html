@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:40px 24px;background:#ffffff;color:#141312;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6">
+    <p style="margin:0 0 32px;font-family:Didot,'Times New Roman',serif;font-size:26px">FIT ID</p>
+    <h1 style="margin:0 0 16px;font-size:22px;font-weight:600">Confirm the change of your email</h1>
+    <p style="margin:0 0 28px">Your FIT ID account is about to use {{ .NewEmail }}. For your safety, confirm this from both the old and the new address.</p>
+    <p style="margin:0 0 28px"><a href="{{ .SiteURL }}/auth/confirm-email-change?token_hash={{ .TokenHash }}" style="display:inline-block;padding:14px 28px;background:#141312;color:#ffffff;text-decoration:none">Confirm change</a></p>
+    <p style="margin:0;color:#625d57;font-size:14px">The link works for one hour. If you did not ask for this, ignore this email and change your password.</p>
+  </body>
+</html>

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { LEGAL_VERSION } from "@/config/legal";
+import { takeAttempt, TOO_MANY_ATTEMPTS } from "@/lib/auth/attempt-limits";
 import type { AuthFormState } from "@/lib/auth/form-state";
 import { safeRedirectPath } from "@/lib/auth/redirect-path";
 import { requireUser } from "@/lib/auth/user";
@@ -29,6 +30,12 @@ function invalid(error: z.ZodError, formData: FormData): AuthFormState {
     email: typeof email === "string" ? email : undefined,
   };
 }
+
+const tooMany = (email?: string): AuthFormState => ({
+  status: "error",
+  email,
+  message: TOO_MANY_ATTEMPTS,
+});
 
 /** Logs the error code only, never emails, passwords or tokens. */
 function failure(
@@ -58,6 +65,7 @@ export async function signUp(
   if (!parsed.success) return invalid(parsed.error, formData);
 
   const { email, password, marketing } = parsed.data;
+  if (!(await takeAttempt("signUp", email))) return tooMany(email);
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
     email,
@@ -92,6 +100,7 @@ export async function resendConfirmation(
   if (!parsed.success) return invalid(parsed.error, formData);
 
   const { email } = parsed.data;
+  if (!(await takeAttempt("email", email))) return tooMany(email);
   const supabase = await createClient();
   const { error } = await supabase.auth.resend({ type: "signup", email });
   if (error) return failure("resend", error, email);
@@ -125,6 +134,8 @@ export async function logIn(
   if (!parsed.success) return invalid(parsed.error, formData);
 
   const { email, password } = parsed.data;
+  const takeBack = await takeAttempt("login", email);
+  if (!takeBack) return tooMany(email);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
@@ -145,6 +156,7 @@ export async function logIn(
     };
   }
   if (error) return failure("login", error, email);
+  takeBack();
   redirect(safeRedirectPath(formData.get("next")));
 }
 
@@ -156,6 +168,7 @@ export async function requestPasswordReset(
   if (!parsed.success) return invalid(parsed.error, formData);
 
   const { email } = parsed.data;
+  if (!(await takeAttempt("email", email))) return tooMany(email);
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email);
   if (error) return failure("password-reset-request", error, email);
@@ -201,11 +214,13 @@ export async function changePassword(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = changePasswordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error, formData);
 
   const { currentPassword, password } = parsed.data;
+  const takeBack = await takeAttempt("password", user.id);
+  if (!takeBack) return tooMany();
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
     password,
@@ -225,6 +240,7 @@ export async function changePassword(
     };
   }
   if (error) return failure("change-password", error);
+  takeBack();
 
   await supabase.auth.signOut({ scope: "others" });
   return {

@@ -53,10 +53,19 @@ export const resetPasswordSchema = z
   .object({ tokenHash, password: newPassword, confirmPassword: z.string() })
   .refine(passwordsMatch.check, passwordsMatch.options);
 
+const currentPassword = z.string().min(1, "Enter your current password.");
+
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, "Enter your current password."),
+    currentPassword,
     password: newPassword,
     confirmPassword: z.string(),
   })
   .refine(passwordsMatch.check, passwordsMatch.options);
+
+export const changeEmailSchema = z.object({ email, currentPassword });
+
+export const deleteAccountSchema = z.object({
+  currentPassword,
+  understood: z.literal("on", { error: "Confirm this to continue." }),
+});

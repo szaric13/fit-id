@@ -711,6 +711,10 @@ export type Database = {
           sizes: string[];
         }[];
       };
+      delete_own_account: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       expired_try_on_files: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -757,6 +761,10 @@ export type Database = {
           price_to: number;
           total_count: number;
         }[];
+      };
+      set_marketing_consent: {
+        Args: { p_granted: boolean; p_version: string };
+        Returns: undefined;
       };
       start_try_on: {
         Args: { p_product_id: string; p_provider: string };

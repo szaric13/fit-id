@@ -16,10 +16,13 @@ import { preparePhoto, prepareResult } from "@/lib/try-on/images";
 import { openJob, sealJob } from "@/lib/try-on/job-seal";
 import {
   BUCKET,
-  consentVersion,
-  hasTryOnConsent,
+  deleteTryOnFiles,
   photoPath,
   resultPath,
+} from "@/lib/try-on/files";
+import {
+  consentVersion,
+  hasTryOnConsent,
   tryOnError,
 } from "@/lib/try-on/queries";
 
@@ -84,17 +87,12 @@ export async function withdrawTryOnConsent(): Promise<FormState> {
 
   // The withdrawal already counts. If deleting fails here, the cleanup command
   // removes every file of a person without an active consent.
-  const files = supabase.storage.from(BUCKET);
-  const results = await files.list(`${user.id}/results`, { limit: 1000 });
-  const names = (results.data ?? []).map(
-    ({ name }) => `${user.id}/results/${name}`,
-  );
-  const removed = await files.remove([photoPath(user.id), ...names]);
+  const fileError = await deleteTryOnFiles(supabase, user.id);
   const sessions = await supabase
     .from("try_on_sessions")
     .delete()
     .eq("user_id", user.id);
-  const failure = results.error ?? removed.error ?? sessions.error;
+  const failure = fileError ?? sessions.error;
   if (failure) tryOnError("delete files after withdrawal", failure);
   refreshApp();
   return { status: "success" };

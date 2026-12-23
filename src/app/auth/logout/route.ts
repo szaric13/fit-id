@@ -13,6 +13,8 @@ export async function POST(request: Request) {
 
   const formData = await request.formData();
   const everywhere = formData.get("scope") === "global";
+  // After an account was deleted there is no session left to end.
+  const deleted = formData.get("scope") === "deleted";
 
   if (supabaseConfig) {
     const supabase = await createClient();
@@ -35,7 +37,7 @@ export async function POST(request: Request) {
   return new Response(null, {
     status: 303,
     headers: {
-      Location: everywhere ? "/login" : "/",
+      Location: deleted ? "/account-deleted" : everywhere ? "/login" : "/",
       "Clear-Site-Data": '"cache"',
       "Cache-Control": "no-store",
     },

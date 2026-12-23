@@ -13,7 +13,7 @@ export function BrokenLink({
   href,
   label,
 }: {
-  href: "/login" | "/forgot-password";
+  href: "/login" | "/forgot-password" | "/app/settings";
   label: string;
 }) {
   return (

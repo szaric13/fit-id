@@ -162,7 +162,7 @@ test("rules hold for someone who skips the app", async ({ page }) => {
     for (const token of [b.token, null]) {
       expect((await storage(token, "GET", own)).ok).toBe(false);
       expect((await storage(token, "PUT", own, image)).ok).toBe(false);
-      await storage(token, "DELETE", own);
+      expect((await storage(token, "DELETE", own)).ok).toBe(false);
       const link = own.replace("try-on/", "sign/try-on/");
       const signed = await storage(token, "POST", link, { expiresIn: 60 });
       expect(signed.ok).toBe(false);

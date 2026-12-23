@@ -4,15 +4,11 @@ import { requireUser } from "@/lib/auth/user";
 import { rowRange } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
 import { TRY_ON_TERMS_VERSION, tryOnImage } from "@/lib/try-on/definitions";
+import { BUCKET, photoPath, resultPath } from "@/lib/try-on/files";
 import type { TryOnProvider } from "@/lib/try-on/provider";
 
-export const BUCKET = "try-on";
 export const SESSIONS_PAGE_SIZE = 12;
 const LINK_SECONDS = 600;
-
-export const photoPath = (userId: string) => `${userId}/photo.jpg`;
-export const resultPath = (userId: string, sessionId: string) =>
-  `${userId}/results/${sessionId}.jpg`;
 
 /** File names contain user ids, so only the short error name is logged. */
 export function tryOnError(

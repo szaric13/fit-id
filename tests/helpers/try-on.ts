@@ -23,7 +23,10 @@ export async function storage(
     headers: {
       apikey: supabaseKey,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      "Content-Type": isFile ? "image/jpeg" : "application/json",
+      // An empty body with a content type is refused before any rule is checked.
+      ...(body
+        ? { "Content-Type": isFile ? "image/jpeg" : "application/json" }
+        : {}),
     },
     body: isFile ? new Uint8Array(body) : body && JSON.stringify(body),
   });
