@@ -494,6 +494,108 @@ export type Database = {
         };
         Relationships: [];
       };
+      wardrobe_items: {
+        Row: {
+          brand_name: string | null;
+          category: string;
+          color: string | null;
+          created_at: string;
+          fit_feedback: string | null;
+          id: string;
+          is_demo: boolean;
+          name: string;
+          note: string | null;
+          product_id: string | null;
+          purchased_at: string | null;
+          size_label: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          brand_name?: string | null;
+          category: string;
+          color?: string | null;
+          created_at?: string;
+          fit_feedback?: string | null;
+          id?: string;
+          is_demo?: boolean;
+          name: string;
+          note?: string | null;
+          product_id?: string | null;
+          purchased_at?: string | null;
+          size_label: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          brand_name?: string | null;
+          category?: string;
+          color?: string | null;
+          created_at?: string;
+          fit_feedback?: string | null;
+          id?: string;
+          is_demo?: boolean;
+          name?: string;
+          note?: string | null;
+          product_id?: string | null;
+          purchased_at?: string | null;
+          size_label?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "wardrobe_items_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      wishlist_items: {
+        Row: {
+          brand_name: string;
+          created_at: string;
+          id: string;
+          is_demo: boolean;
+          product_id: string;
+          product_name: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          brand_name: string;
+          created_at?: string;
+          id?: string;
+          is_demo?: boolean;
+          product_id: string;
+          product_name: string;
+          user_id?: string;
+        };
+        Update: {
+          brand_name?: string;
+          created_at?: string;
+          id?: string;
+          is_demo?: boolean;
+          product_id?: string;
+          product_name?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "wishlist_items_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
