@@ -9,13 +9,16 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm run build",
-    "test": "playwright test"
+    "test": "playwright test",
+    "catalog:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.import scripts/import-catalog.mts",
+    "catalog:demo": "npm run catalog:import -- demo-atelier data/demo/demo-atelier-rs.csv --complete && npm run catalog:import -- demo-atelier data/demo/demo-atelier-es.csv --complete && npm run catalog:import -- demo-studio data/demo/demo-studio-rs.csv --complete"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "csv-parse": "^7.0.3",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "16.5.3",
@@ -41,6 +44,6 @@
     "typescript": "~6.0.3"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   }
 }
