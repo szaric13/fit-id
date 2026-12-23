@@ -10,7 +10,7 @@ import {
   measurements,
   type MeasurementType,
 } from "@/lib/fit-profile/definitions";
-import { formatDate } from "@/lib/fit-profile/format-date";
+import { formatDate } from "@/lib/format-date";
 import type { FitProfile } from "@/lib/fit-profile/queries";
 import { formatStored } from "@/lib/fit-profile/units";
 

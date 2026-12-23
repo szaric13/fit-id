@@ -40,9 +40,8 @@ export const appSectionsByKey = {
     slug: "explore",
     label: "Explore",
     icon: Store,
-    emptyTitle: "No catalogs yet",
     description:
-      "Products will appear here once a catalog is imported. Each one will show its source, market and last update.",
+      "Browse products by market, brand and size, with the source and last update shown on each one.",
   },
   wardrobe: {
     slug: "wardrobe",

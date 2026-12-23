@@ -6,7 +6,7 @@ import {
   coreMeasurements,
   measurementTypes,
 } from "@/lib/fit-profile/definitions";
-import { formatDate } from "@/lib/fit-profile/format-date";
+import { formatDate } from "@/lib/format-date";
 import { getFitProfile } from "@/lib/fit-profile/queries";
 
 export const metadata: Metadata = { title: "My Fit ID" };

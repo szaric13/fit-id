@@ -5,7 +5,8 @@ type SelectFieldProps = React.ComponentProps<"select"> & {
   id: string;
   label: string;
   options: Record<string, string>;
-  placeholder: string;
+  /** The empty choice. Leave out when a value is always selected. */
+  placeholder?: string;
   errors?: string[];
 };
 
@@ -31,7 +32,7 @@ export function SelectField({
           className="h-12 w-full appearance-none rounded-lg border border-input bg-transparent pr-11 pl-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
           {...props}
         >
-          <option value="">{placeholder}</option>
+          {placeholder ? <option value="">{placeholder}</option> : null}
           {Object.entries(options).map(([value, text]) => (
             <option key={value} value={value}>
               {text}
