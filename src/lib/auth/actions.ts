@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { LEGAL_VERSION } from "@/config/legal";
+import { absoluteUrl } from "@/config/site";
 import { takeAttempt, TOO_MANY_ATTEMPTS } from "@/lib/auth/attempt-limits";
 import type { AuthFormState } from "@/lib/auth/form-state";
 import { safeRedirectPath } from "@/lib/auth/redirect-path";
@@ -21,6 +22,18 @@ type AuthFailure = { code?: string; status?: number };
 
 const LINK_EXPIRED =
   "This link has expired or was already used. Request a new one.";
+
+const OTHER_BROWSER =
+  "Open this link in the browser where you asked for it, or request a new one here.";
+const expiredLinkCodes = [
+  "otp_expired",
+  "flow_state_not_found",
+  "flow_state_expired",
+];
+const isOtherBrowser = ({ name, code }: AuthFailure & { name?: string }) =>
+  name === "AuthPKCECodeVerifierMissingError" ||
+  code === "bad_code_verifier" ||
+  code === "pkce_code_verifier_not_found";
 
 function invalid(error: z.ZodError, formData: FormData): AuthFormState {
   const email = formData.get("email");
@@ -71,6 +84,7 @@ export async function signUp(
     email,
     password,
     options: {
+      emailRedirectTo: absoluteUrl("/login"),
       data: {
         legal_version: LEGAL_VERSION,
         marketing_consent: marketing === "on",
@@ -102,7 +116,11 @@ export async function resendConfirmation(
   const { email } = parsed.data;
   if (!(await takeAttempt("email", email))) return tooMany(email);
   const supabase = await createClient();
-  const { error } = await supabase.auth.resend({ type: "signup", email });
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email,
+    options: { emailRedirectTo: absoluteUrl("/login") },
+  });
   if (error) return failure("resend", error, email);
   return { status: "success", email, message: "We sent a new link." };
 }
@@ -170,7 +188,9 @@ export async function requestPasswordReset(
   const { email } = parsed.data;
   if (!(await takeAttempt("email", email))) return tooMany(email);
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: absoluteUrl("/reset-password"),
+  });
   if (error) return failure("password-reset-request", error, email);
   return { status: "success", email };
 }
@@ -181,20 +201,24 @@ export async function resetPassword(
 ): Promise<AuthFormState> {
   const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
-    const fieldErrors = z.flattenError(parsed.error).fieldErrors;
-    return fieldErrors.tokenHash
+    const { fieldErrors } = z.flattenError(parsed.error);
+    return fieldErrors.tokenHash || fieldErrors.code
       ? { status: "error", message: LINK_EXPIRED }
       : { status: "error", fieldErrors };
   }
 
-  const { tokenHash, password } = parsed.data;
+  const { tokenHash, code, password } = parsed.data;
+  if (!tokenHash && !code) return { status: "error", message: LINK_EXPIRED };
   const supabase = await createClient();
-  const { error: linkError } = await supabase.auth.verifyOtp({
-    type: "recovery",
-    token_hash: tokenHash,
-  });
-  if (linkError?.code === "otp_expired") {
+  const { error: linkError } = tokenHash
+    ? await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash })
+    : await supabase.auth.exchangeCodeForSession(code!);
+  if (linkError && expiredLinkCodes.includes(linkError.code ?? "")) {
     return { status: "error", message: LINK_EXPIRED };
+  }
+  // The code only works together with a cookie from the first request.
+  if (linkError && isOtherBrowser(linkError)) {
+    return { status: "error", message: OTHER_BROWSER };
   }
   if (linkError) return failure("password-reset-link", linkError);
 

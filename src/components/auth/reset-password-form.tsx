@@ -3,12 +3,17 @@
 import { useActionState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { PasswordField } from "@/components/auth/password-field";
+import type { EmailLink } from "@/components/auth/email-link";
 import { Button } from "@/components/ui/button";
 import { resetPassword } from "@/lib/auth/actions";
 import { initialAuthState } from "@/lib/auth/form-state";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/validation";
 
-export function ResetPasswordForm({ tokenHash }: { tokenHash: string }) {
+type ResetPasswordFormProps = {
+  link: Extract<EmailLink, { kind: "token" | "code" }>;
+};
+
+export function ResetPasswordForm({ link }: ResetPasswordFormProps) {
   const [state, action, pending] = useActionState(
     resetPassword,
     initialAuthState,
@@ -16,7 +21,11 @@ export function ResetPasswordForm({ tokenHash }: { tokenHash: string }) {
 
   return (
     <form action={action} noValidate className="grid gap-6">
-      <input type="hidden" name="tokenHash" value={tokenHash} />
+      {link.kind === "token" ? (
+        <input type="hidden" name="tokenHash" value={link.tokenHash} />
+      ) : (
+        <input type="hidden" name="code" value={link.code} />
+      )}
       <PasswordField
         name="password"
         label="New password"

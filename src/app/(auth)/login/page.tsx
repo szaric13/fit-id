@@ -13,9 +13,25 @@ export const metadata: Metadata = { title: "Log in" };
 async function LoginFormOrRedirect({
   searchParams,
 }: Pick<PageProps<"/login">, "searchParams">) {
-  const next = safeRedirectPath((await searchParams).next);
+  const { next: nextParam, code, error } = await searchParams;
+  const next = safeRedirectPath(nextParam);
   if (await getCurrentUser()) redirect(next);
-  return <LoginForm next={next} />;
+  // Confirmation links of Supabase's standard template end here.
+  const notice = code
+    ? "Your email is confirmed. Log in to continue."
+    : error
+      ? "This link has expired or was already used. Log in, and we can send a new one if your email is not confirmed yet."
+      : null;
+  return (
+    <>
+      {notice ? (
+        <p className="mb-8 border-l-2 border-foreground pl-4 leading-relaxed">
+          {notice}
+        </p>
+      ) : null}
+      <LoginForm next={next} />
+    </>
+  );
 }
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {

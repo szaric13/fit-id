@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { LEGAL_VERSION } from "@/config/legal";
+import { absoluteUrl } from "@/config/site";
 import { takeAttempt, TOO_MANY_ATTEMPTS } from "@/lib/auth/attempt-limits";
 import { requireUser, type CurrentUser } from "@/lib/auth/user";
 import {
@@ -82,7 +83,10 @@ export async function changeEmail(
 
   const { problem, client } = await withPassword(user, currentPassword);
   if (problem) return { ...problem, values };
-  const { error } = await client.auth.updateUser({ email });
+  const { error } = await client.auth.updateUser(
+    { email },
+    { emailRedirectTo: absoluteUrl("/app/settings") },
+  );
   await client.auth.signOut({ scope: "local" });
   // An address with an account gets the same answer, so nobody can probe it.
   if (error && error.code !== "email_exists") {

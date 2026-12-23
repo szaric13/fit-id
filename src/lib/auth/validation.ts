@@ -50,7 +50,13 @@ const tokenHash = z.string().min(1).max(200);
 export const tokenSchema = z.object({ tokenHash });
 
 export const resetPasswordSchema = z
-  .object({ tokenHash, password: newPassword, confirmPassword: z.string() })
+  .object({
+    // One of the two, depending on which email template sent the link.
+    tokenHash: tokenHash.optional(),
+    code: z.string().min(1).max(200).optional(),
+    password: newPassword,
+    confirmPassword: z.string(),
+  })
   .refine(passwordsMatch.check, passwordsMatch.options);
 
 const currentPassword = z.string().min(1, "Enter your current password.");
