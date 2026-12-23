@@ -1,56 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  accessToken,
-  createAccount,
-  supabaseKey,
-  supabaseUrl,
-} from "./helpers/accounts";
-import { adminClient } from "./helpers/catalog";
+import { accessToken, createAccount, rest, setBody } from "./helpers/accounts";
+import { productId } from "./helpers/catalog";
 import { expectQualityPage } from "./helpers/page-quality";
-
-async function rest(
-  token: string | null,
-  path: string,
-  method = "GET",
-  body?: object,
-) {
-  const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
-    method,
-    headers: {
-      apikey: supabaseKey,
-      "Content-Type": "application/json",
-      Prefer: "return=representation,resolution=merge-duplicates",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body && JSON.stringify(body),
-  });
-  return { status: response.status, body: await response.json() };
-}
-
-async function setBody(token: string, values: Record<string, number>) {
-  const { status } = await rest(
-    token,
-    "body_measurements?on_conflict=user_id,measurement_type",
-    "POST",
-    Object.entries(values).map(([measurement_type, value]) => ({
-      measurement_type,
-      value,
-      confidence: "high",
-    })),
-  );
-  expect([200, 201]).toContain(status);
-}
-
-async function productId(externalId: string) {
-  const { data } = await adminClient()
-    .from("products")
-    .select("id")
-    .eq("external_product_id", externalId)
-    .eq("market", "RS")
-    .single()
-    .throwOnError();
-  return data.id;
-}
 
 const panel = (page: Page) => page.getByRole("region", { name: "Smart Size" });
 const suggestedSize = (page: Page) =>

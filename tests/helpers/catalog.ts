@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseEnv, promisify } from "node:util";
 import { createClient } from "@supabase/supabase-js";
@@ -26,4 +27,59 @@ export async function runImport(...args: string[]) {
     ({ stdout }) => ({ ok: true, output: stdout }),
     (error: { stderr: string }) => ({ ok: false, output: error.stderr }),
   );
+}
+
+/** The id of a demo product for Serbia. */
+export async function productId(externalId: string) {
+  const { data } = await adminClient()
+    .from("products")
+    .select("id")
+    .eq("external_product_id", externalId)
+    .eq("market", "RS")
+    .single()
+    .throwOnError();
+  return data.id;
+}
+
+/** A product of its own, so that a test can change it freely. */
+export async function createTestProduct() {
+  const admin = adminClient();
+  const slug = `test-${randomUUID()}`;
+  const { data: brand } = await admin
+    .from("brands")
+    .insert({ slug, name: slug, status: "active", is_demo: true })
+    .select("id")
+    .single()
+    .throwOnError();
+  const { data: product } = await admin
+    .from("products")
+    .insert({
+      brand_id: brand.id,
+      external_product_id: "p",
+      market: "ES",
+      name: "Short-lived coat",
+      category: "outerwear",
+      department: "unisex",
+      source: "demo",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+  await admin
+    .from("product_variants")
+    .insert({ product_id: product.id, sku: "p-m", size_label: "M" })
+    .throwOnError();
+  return {
+    id: product.id,
+    hide: () =>
+      admin
+        .from("products")
+        .update({ is_active: false })
+        .eq("id", product.id)
+        .throwOnError(),
+    remove: async () => {
+      await admin.from("products").delete().eq("id", product.id);
+      await admin.from("brands").delete().eq("id", brand.id);
+    },
+  };
 }

@@ -75,3 +75,41 @@ export async function accessToken(email: string) {
   const { access_token, user } = await response.json();
   return { token: access_token as string, id: user.id as string };
 }
+
+/** Calls the database API directly, past every check in the app. */
+export async function rest(
+  token: string | null,
+  path: string,
+  method = "GET",
+  body?: object,
+) {
+  const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+    method,
+    headers: {
+      apikey: supabaseKey,
+      "Content-Type": "application/json",
+      // Replacing an existing row needs update rights, so only when asked.
+      Prefer: path.includes("on_conflict")
+        ? "return=representation,resolution=merge-duplicates"
+        : "return=representation",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body && JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+/** Saves body measurements without going through the forms. */
+export async function setBody(token: string, values: Record<string, number>) {
+  const { status } = await rest(
+    token,
+    "body_measurements?on_conflict=user_id,measurement_type",
+    "POST",
+    Object.entries(values).map(([measurement_type, value]) => ({
+      measurement_type,
+      value,
+      confidence: "high",
+    })),
+  );
+  expect([200, 201]).toContain(status);
+}

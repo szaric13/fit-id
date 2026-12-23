@@ -7,6 +7,9 @@ for (const path of [
   "/app/fit-id",
   "/app/explore?market=RS&brand=demo-atelier",
   "/app/wardrobe",
+  "/app/wardrobe/new",
+  "/app/wishlist",
+  "/app/history",
   "/app/settings",
 ]) {
   test(`${path} is accessible and fits the viewport`, async ({ page }) => {
