@@ -54,7 +54,11 @@ test("an unconfirmed account cannot log in and can get a new link", async ({
   await expect(page.getByText("Confirm your email before")).toBeVisible();
   await page.waitForTimeout(1_100); // Supabase allows one email per second.
   await page.getByRole("button", { name: "Send a new link" }).click();
-  await expect(page.getByText("We sent a new link.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "If this email still has to be confirmed, a new link is on its way.",
+    ),
+  ).toBeVisible();
   expect(await countEmails(email)).toHaveLength(2);
 });
 
@@ -80,6 +84,7 @@ test("answers do not reveal whether an account exists", async ({ page }) => {
 
   // Sign-up and reset show the same confirmation for both addresses.
   await submitSignUp(page, existing);
+  await expect(page.getByText(/Then no email will come/)).toBeVisible();
   for (const email of [existing, newEmail()]) {
     await page.goto("/forgot-password");
     await page.getByLabel("Email").fill(email);
