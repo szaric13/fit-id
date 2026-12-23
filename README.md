@@ -1,4 +1,49 @@
-# FIT ID — Claude Code Starter Pack
+# FIT ID
+
+**Your body. Your fit. Your wardrobe.**
+
+Web aplikacija u razvoju. Završena je Faza 0: osnova projekta, dizajn sistem, landing stranica i okvir aplikacije. Prijava, baza i AI još ne postoje.
+
+## Pokretanje
+
+Potreban je Node.js 22 ili noviji.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Aplikacija je na http://localhost:3000. Za Fazu 0 nisu potrebne environment promenljive.
+
+| Komanda | Šta radi |
+|---|---|
+| `npm run dev` | Razvojni server |
+| `npm run check` | Lint, provera tipova i produkcijski build |
+| `npm test` | Playwright testovi nad build-om (prvo pokreni `npm run build`) |
+
+Pre prvog testiranja instaliraj browser:
+
+```bash
+npx playwright install chromium
+```
+
+## Struktura koda
+
+- `src/app/(marketing)` — javne stranice
+- `src/app/app` — okvir aplikacije sa praznim stanjima
+- `src/app/design-system` — pregled boja, tipografije i komponenti
+- `src/components/ui` — shadcn/ui komponente prilagođene FIT ID-u
+- `src/config/navigation.ts` — navigacija na jednom mestu
+- `src/content/images.ts` — sve fotografije na jednom mestu
+
+Dizajn odluke: `docs/DESIGN_SYSTEM.md`. Izvori fotografija: `docs/IMAGE_CREDITS.md`.
+
+---
+
+# Početni paket dokumentacije
 
 Dobrodošao u razvoj FIT ID-a. Ovaj folder sadrži specifikaciju proizvoda, vizuelnu referencu i pravila rada za Claude Code.
 
