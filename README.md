@@ -2,7 +2,7 @@
 
 **Your body. Your fit. Your wardrobe.**
 
-Web aplikacija u razvoju. Gotove su Faza 0 (osnova, dizajn sistem, landing), Faza 1 (nalozi i prijava), Faza 2 (profil i mere), Faza 3 (katalog i CSV uvoz), Faza 4 (Smart Size) i Faza 5 (garderoba, wishlist i istorija veličina). AI isprobavanje još ne postoji.
+Web aplikacija u razvoju. Gotove su Faza 0 (osnova, dizajn sistem, landing), Faza 1 (nalozi i prijava), Faza 2 (profil i mere), Faza 3 (katalog i CSV uvoz), Faza 4 (Smart Size) i Faza 5 (garderoba, wishlist i istorija veličina). Faza 6 (Virtual Try-On) je pripremljena, ali isključena dok se ne izabere AI servis.
 
 ## Pokretanje
 
@@ -47,7 +47,7 @@ npx playwright install chromium
 - `src/lib/auth` — pravila, validacija i akcije za naloge
 - `supabase/migrations` — sve promene baze
 
-Prijava i Supabase: `docs/AUTHENTICATION.md`. Profil i mere: `docs/FIT_PROFILE.md`. Katalog i uvoz: `docs/CATALOG.md`. Preporuka veličine: `docs/SMART_SIZE.md`. Garderoba i wishlist: `docs/WARDROBE.md`. Objavljivanje: `docs/DEPLOYMENT.md`. Dizajn odluke: `docs/DESIGN_SYSTEM.md`. Izvori fotografija: `docs/IMAGE_CREDITS.md`.
+Prijava i Supabase: `docs/AUTHENTICATION.md`. Profil i mere: `docs/FIT_PROFILE.md`. Katalog i uvoz: `docs/CATALOG.md`. Preporuka veličine: `docs/SMART_SIZE.md`. Garderoba i wishlist: `docs/WARDROBE.md`. AI isprobavanje: `docs/VIRTUAL_TRY_ON.md`. Objavljivanje: `docs/DEPLOYMENT.md`. Dizajn odluke: `docs/DESIGN_SYSTEM.md`. Izvori fotografija: `docs/IMAGE_CREDITS.md`.
 
 ---
 

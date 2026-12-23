@@ -39,6 +39,7 @@ Jedan red je jedna veličina u jednoj boji. Jedan fajl je jedno tržište.
 | `price`, `currency` | Uvek zajedno; RSD za `RS`, EUR za `ES` |
 | `availability` | `in_stock`, `out_of_stock`, `unknown`; prazno znači `unknown` |
 | `image_url`, `image_alt`, `image_rights` | Uvek zajedno; `image_rights` kaže ko je dozvolio prikaz |
+| `image_try_on` | `yes` samo ako je prodavnica dozvolila i AI obradu slike; prazno znači `no` |
 | `chest_cm`, `waist_cm`, `hips_cm`, `shoulder_width_cm`, `sleeve_length_cm`, `neck_cm`, `inseam_cm`, `thigh_cm`, `length_cm` | Samo ako ih je prodavnica dostavila |
 
 **Obimi su pun krug.** Ako prodavnica meri odeću položenu na ravno, širinu grudi, struka, kukova i butine treba prethodno pomnožiti sa dva.

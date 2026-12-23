@@ -31,6 +31,14 @@
 
 Prvo primeni migraciju, pa objavi aplikaciju. Migracija zato mora da radi i sa prethodnom verzijom koda. Pre rizične migracije napravi rezervnu kopiju.
 
+## Virtual Try-On
+
+Isključen je dok `TRY_ON_PROVIDER` nije postavljen u Render-u, i tada aplikacija ne traži fotografije. Pre uključivanja:
+
+1. Reši otvorena pitanja iz `docs/VIRTUAL_TRY_ON.md`.
+2. Zakaži `npm run try-on:cleanup` jednom dnevno, na primer kao Render Cron Job. **Bez toga ne važe rokovi brisanja koje obećavamo korisnicima.**
+3. Upiši `FASHN_API_KEY` i `TRY_ON_PROVIDER=fashn` u Render. Komandi za čišćenje treba tajni Supabase ključ, a web aplikaciji ne.
+
 ## Pre javnog puštanja
 
 Važi i spisak iz `docs/AUTHENTICATION.md`: email servis, ograničenje pokušaja prijave i pravni tekstovi.
