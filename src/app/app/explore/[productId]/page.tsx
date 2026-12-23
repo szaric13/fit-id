@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductImage } from "@/components/catalog/product-image";
 import { SizeTable } from "@/components/catalog/size-table";
+import { SmartSizePanel } from "@/components/sizing/smart-size-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +15,8 @@ import {
 } from "@/lib/catalog/definitions";
 import { formatPrice } from "@/lib/catalog/format-price";
 import { getProduct, type Product } from "@/lib/catalog/queries";
-import { getUnits } from "@/lib/fit-profile/queries";
 import { formatDate } from "@/lib/format-date";
+import { getSizeAdvice } from "@/lib/sizing/queries";
 
 export const metadata: Metadata = { title: "Product" };
 
@@ -36,11 +37,9 @@ export default async function ProductPage({
   params,
 }: PageProps<"/app/explore/[productId]">) {
   const { productId } = await params;
-  const [product, units] = await Promise.all([
-    getProduct(productId),
-    getUnits(),
-  ]);
+  const product = await getProduct(productId);
   if (!product) notFound();
+  const advice = await getSizeAdvice(product);
 
   const { brands: brand, product_variants: variants } = product;
   const colors = Map.groupBy(variants, ({ color }) => color ?? "");
@@ -65,7 +64,7 @@ export default async function ProductPage({
         Back to Explore
       </Link>
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
-        <div className="grid content-start gap-4">
+        <div className="grid gap-4 self-start lg:sticky lg:top-10">
           {(images.length > 0 ? images : [null]).map((image) => (
             <ProductImage
               key={image?.url ?? "drawing"}
@@ -95,7 +94,8 @@ export default async function ProductPage({
               </a>
             </Button>
           ) : null}
-          <h2 className="mt-10 border-t pt-8 text-xl font-medium">Sizes</h2>
+          <SmartSizePanel product={product} advice={advice} />
+          <h2 className="mt-10 text-xl font-medium">Sizes</h2>
           {[...colors].map(([color, sizes]) => (
             <div key={color} className="mt-5">
               {color ? <h3 className="mb-3 text-sm">{color}</h3> : null}
@@ -126,7 +126,7 @@ export default async function ProductPage({
       </div>
       <section className="mt-14 border-t py-10">
         <h2 className="mb-6 text-xl font-medium">Garment measurements</h2>
-        <SizeTable variants={variants} units={units} />
+        <SizeTable variants={variants} units={advice.units} />
       </section>
       <section className="border-t pt-6 text-sm leading-relaxed text-muted-foreground">
         <h2 className="sr-only">Source</h2>

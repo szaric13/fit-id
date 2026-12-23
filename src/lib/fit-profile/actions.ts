@@ -1,7 +1,6 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { z } from "zod";
 import { requireUser } from "@/lib/auth/user";
 import { databaseError, getUnits } from "@/lib/fit-profile/queries";
 import {
@@ -10,25 +9,9 @@ import {
   profileSchema,
   unitsSchema,
 } from "@/lib/fit-profile/validation";
+import { invalid, textValues } from "@/lib/form-errors";
 import type { FormState } from "@/lib/form-state";
 import { createClient } from "@/lib/supabase/server";
-
-function textValues(formData: FormData) {
-  return Object.fromEntries(
-    [...formData].filter(
-      (entry): entry is [string, string] =>
-        typeof entry[1] === "string" && !entry[0].startsWith("$"),
-    ),
-  );
-}
-
-function invalid(error: z.ZodError, formData: FormData): FormState {
-  return {
-    status: "error",
-    fieldErrors: z.flattenError(error).fieldErrors,
-    values: textValues(formData),
-  };
-}
 
 function notSaved(
   action: string,
