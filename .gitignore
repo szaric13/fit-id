@@ -1,0 +1,50 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+coverage/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Next.js / TypeScript / tests
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local Supabase state
+supabase/.temp/
+supabase/.branches/
+
+# Private user data and uploads (never commit)
+/private/
+/uploads/
+/user-data/
