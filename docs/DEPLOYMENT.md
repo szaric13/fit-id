@@ -12,13 +12,22 @@
 
 **Povratak:** aplikacija je običan Node.js servis i nije vezana za Render. `render.yaml` je jedini fajl specifičan za njega.
 
-## Prvo objavljivanje
+## Trenutno stanje
+
+Aplikacija je na https://fit-id-78zv.onrender.com, na besplatnom planu. Servis `fit-id` je napravljen preko Render API-ja sa istim podešavanjima kao u `render.yaml`. Dok Supabase nije povezan, rade samo javne stranice.
+
+## Povezivanje sa Supabase-om
 
 1. Napravi Supabase projekat u EU i primeni migracije (`docs/AUTHENTICATION.md`).
-2. U Render-u izaberi **New > Blueprint** i repozitorijum `fit-id`. Render čita `render.yaml`.
-3. Upiši `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable ključ). Ugrađuju se tokom build-a, pa posle promene treba novi build.
-4. U Supabase-u postavi Site URL na adresu koju dodeli Render, inače linkovi u emailovima vode na pogrešnu adresu.
-5. Proveri registraciju, email, login i logout na javnoj adresi.
+2. U Render-u, servis `fit-id` > Environment, upiši `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable ključ). Ugrađuju se tokom build-a, pa posle promene treba novi build.
+3. U Supabase-u postavi Site URL na `https://fit-id-78zv.onrender.com`, inače linkovi u emailovima vode na pogrešnu adresu.
+4. Proveri registraciju, email, login i logout na javnoj adresi.
+
+**Emailovi:** bez sopstvenog SMTP servisa Supabase šalje poštu [samo članovima tvog Supabase tima, najviše 2 poruke na sat](https://supabase.com/docs/guides/auth/auth-smtp). Ti možeš da isprobaš registraciju, a drugi ljudi tek kada povežemo SMTP.
+
+## Nova verzija
+
+Slanje koda na `main` **ne menja sajt**. U Render-u izaberi **Manual Deploy > Deploy latest commit**. Ako build ne uspe, stara verzija nastavlja da radi.
 
 ## Kako je podešeno
 

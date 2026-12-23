@@ -43,6 +43,7 @@
 
 ## Pre javnog puštanja
 
+- [ ] Dozvoliti pretraživačima da indeksiraju sajt (`robots` u `src/app/layout.tsx`).
 - [ ] Sopstveni SMTP servis za slanje emailova.
 - [ ] Ograničenje broja pokušaja po posetiocu. Zahtevi ka Supabase-u idu sa našeg servera, pa ograničenje po IP adresi vidi server, a ne posetioca.
 - [ ] Konačni Uslovi korišćenja i Politika privatnosti, uz novu `LEGAL_VERSION`.
