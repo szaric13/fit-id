@@ -80,6 +80,232 @@ export type Database = {
         };
         Relationships: [];
       };
+      brands: {
+        Row: {
+          created_at: string;
+          id: string;
+          is_demo: boolean;
+          name: string;
+          slug: string;
+          status: string;
+          updated_at: string;
+          website: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          is_demo?: boolean;
+          name: string;
+          slug: string;
+          status?: string;
+          updated_at?: string;
+          website?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          is_demo?: boolean;
+          name?: string;
+          slug?: string;
+          status?: string;
+          updated_at?: string;
+          website?: string | null;
+        };
+        Relationships: [];
+      };
+      product_images: {
+        Row: {
+          alt: string;
+          id: string;
+          image_url: string;
+          position: number;
+          product_id: string;
+          rights: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alt: string;
+          id?: string;
+          image_url: string;
+          position?: number;
+          product_id: string;
+          rights: string;
+        };
+        Update: {
+          alt?: string;
+          id?: string;
+          image_url?: string;
+          position?: number;
+          product_id?: string;
+          rights?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_images_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      product_measurements: {
+        Row: {
+          measurement_type: string;
+          unit: string;
+          value: number;
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          measurement_type: string;
+          unit?: string;
+          value: number;
+          variant_id: string;
+        };
+        Update: {
+          measurement_type?: string;
+          unit?: string;
+          value?: number;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_measurements_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      product_variants: {
+        Row: {
+          availability: string;
+          color: string | null;
+          created_at: string;
+          currency: string | null;
+          id: string;
+          is_active: boolean;
+          position: number;
+          price: number | null;
+          product_id: string;
+          size_label: string;
+          sku: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          availability?: string;
+          color?: string | null;
+          created_at?: string;
+          currency?: string | null;
+          id?: string;
+          is_active?: boolean;
+          position?: number;
+          price?: number | null;
+          product_id: string;
+          size_label: string;
+          sku: string;
+          updated_at?: string;
+        };
+        Update: {
+          availability?: string;
+          color?: string | null;
+          created_at?: string;
+          currency?: string | null;
+          id?: string;
+          is_active?: boolean;
+          position?: number;
+          price?: number | null;
+          product_id?: string;
+          size_label?: string;
+          sku?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      products: {
+        Row: {
+          brand_id: string;
+          category: string;
+          created_at: string;
+          cut: string | null;
+          department: string;
+          description: string | null;
+          external_product_id: string;
+          id: string;
+          is_active: boolean;
+          last_synced_at: string;
+          market: string;
+          material: string | null;
+          name: string;
+          product_url: string | null;
+          source: string;
+          source_updated_at: string | null;
+          stretch: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          brand_id: string;
+          category: string;
+          created_at?: string;
+          cut?: string | null;
+          department: string;
+          description?: string | null;
+          external_product_id: string;
+          id?: string;
+          is_active?: boolean;
+          last_synced_at?: string;
+          market: string;
+          material?: string | null;
+          name: string;
+          product_url?: string | null;
+          source: string;
+          source_updated_at?: string | null;
+          stretch?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          brand_id?: string;
+          category?: string;
+          created_at?: string;
+          cut?: string | null;
+          department?: string;
+          description?: string | null;
+          external_product_id?: string;
+          id?: string;
+          is_active?: boolean;
+          last_synced_at?: string;
+          market?: string;
+          material?: string | null;
+          name?: string;
+          product_url?: string | null;
+          source?: string;
+          source_updated_at?: string | null;
+          stretch?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "products_brand_id_fkey";
+            columns: ["brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -104,6 +330,57 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      sync_jobs: {
+        Row: {
+          brand_id: string | null;
+          deactivated_count: number;
+          error_summary: string | null;
+          finished_at: string;
+          id: string;
+          market: string;
+          products_count: number;
+          source: string;
+          started_at: string;
+          status: string;
+          variants_count: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          brand_id?: string | null;
+          deactivated_count?: number;
+          error_summary?: string | null;
+          finished_at?: string;
+          id?: string;
+          market: string;
+          products_count?: number;
+          source: string;
+          started_at?: string;
+          status: string;
+          variants_count?: number;
+        };
+        Update: {
+          brand_id?: string | null;
+          deactivated_count?: number;
+          error_summary?: string | null;
+          finished_at?: string;
+          id?: string;
+          market?: string;
+          products_count?: number;
+          source?: string;
+          started_at?: string;
+          status?: string;
+          variants_count?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sync_jobs_brand_id_fkey";
+            columns: ["brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       user_consents: {
         Row: {
@@ -138,7 +415,53 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      catalog_facets: {
+        Args: { p_market: string };
+        Returns: {
+          colors: string[];
+          currency: string;
+          sizes: string[];
+        }[];
+      };
+      import_catalog: {
+        Args: {
+          p_brand: string;
+          p_deactivate_missing?: boolean;
+          p_market: string;
+          p_products: Json;
+        };
+        Returns: Json;
+      };
+      search_products: {
+        Args: {
+          p_brand?: string;
+          p_category?: string;
+          p_color?: string;
+          p_cut?: string;
+          p_department?: string;
+          p_in_stock?: boolean;
+          p_limit?: number;
+          p_market: string;
+          p_max_price?: number;
+          p_offset?: number;
+          p_size?: string;
+          p_sort?: string;
+        };
+        Returns: {
+          brand_name: string;
+          category: string;
+          currency: string;
+          id: string;
+          image_alt: string;
+          image_url: string;
+          in_stock: boolean;
+          is_demo: boolean;
+          name: string;
+          price_from: number;
+          price_to: number;
+          total_count: number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
