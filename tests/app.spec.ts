@@ -58,3 +58,16 @@ test("a product page is accessible and fits the viewport", async ({ page }) => {
     .getAttribute("href");
   await expectQualityPage(page, href ?? "");
 });
+
+test("a wide table scrolls inside the page", async ({ page }) => {
+  await page.goto("/app/explore?market=RS&brand=demo-atelier");
+  await page.getByRole("link", { name: "Poplin Shirt" }).click();
+  const table = page.getByRole("region", { name: "Garment measurements" });
+  await table.locator("table").evaluate((element) => {
+    element.style.minWidth = "2000px";
+  });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

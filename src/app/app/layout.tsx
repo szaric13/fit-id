@@ -36,7 +36,8 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           </Suspense>
         }
       />
-      <SidebarInset>
+      {/* min-w-0 lets wide tables scroll instead of widening the page. */}
+      <SidebarInset className="min-w-0">
         <header className="flex h-16 items-center border-b px-3 md:px-6">
           <SidebarTrigger className="size-11" />
         </header>

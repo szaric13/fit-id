@@ -47,7 +47,7 @@ export function SizeTable({ variants, units }: SizeTableProps) {
       className="overflow-x-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <table className="w-full text-left text-sm whitespace-nowrap">
-        <caption className="pb-4 text-left text-muted-foreground">
+        <caption className="pb-4 text-left whitespace-normal text-muted-foreground">
           The finished garment in {unitLabels[units].length}. Chest, waist,
           hips, neck and thigh are measured all the way around.
         </caption>
