@@ -1,11 +1,11 @@
 import type { Category } from "@/lib/catalog/definitions";
 
 /**
- * Smart Size rules, version 1. Every number here is a starting estimate by
+ * Smart Size rules, version 2. Every number here is a starting estimate by
  * FIT ID and has not been validated on real purchases. docs/SMART_SIZE.md
  * explains them. Raise the version whenever a change can alter a result.
  */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 /** Measurements that exist under the same name on the body and the garment. */
 export type ComparedType =
@@ -155,14 +155,15 @@ export const sizingRules: Record<Category, CategoryRules | null> = {
         minimum: -1,
         tolerance: 2,
         excess: 6,
-        weight: 2,
+        // A loose waist slides down, so it matters more than roomy hips.
+        weight: 3,
       },
       hips: {
         ease: [2, 5, 10, 16],
         minimum: 1,
         tolerance: 3,
         excess: 12,
-        weight: 2,
+        weight: 1,
       },
       thigh: {
         ease: [2, 5, 10, 16],

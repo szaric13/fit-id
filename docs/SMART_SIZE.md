@@ -1,4 +1,4 @@
-# FIT ID — Smart Size, pravila verzija 1
+# FIT ID — Smart Size, pravila verzija 2
 
 ## Važno ograničenje
 
@@ -46,6 +46,15 @@ S nije pretesna (+4 je granica), ali joj je odstupanje 9. Rezultat: **L**, alter
 
 Ovaj primer je otkrio lošu prvu procenu: tražili smo previše komocije u kukovima, pa je predlog bio 50.
 
+**4. Pantalone šireg kroja (relaxed).** Telo: struk 70, kukovi 96, butina 57. Željeno: struk +2, kukovi +10, butina +10. Težine su 3, 1 i 1.
+
+| Veličina | Struk | Kukovi | Butina | Račun | Odstupanje |
+|---|---|---|---|---|---|
+| **38** | 74 (+4) | 102 (+6) | 66 (+9) | (3·2 + 4·1,5 + 1·1,5) / 5 | **2,7** |
+| 40 | 78 (+8) | 106 (+10) | 68 (+11) | (3·6 + 0 + 1) / 5 | 3,8 |
+
+U verziji 1 struk i kukovi su imali istu težinu, pa je predlog bio 40, sa 8 cm viška u struku.
+
 ## Povratna informacija
 
 „Tried it on?“ čuva odgovor po veličini i menja predlog **samo za taj proizvod i tog korisnika**:
@@ -53,6 +62,7 @@ Ovaj primer je otkrio lošu prvu procenu: tražili smo previše komocije u kukov
 - „Too small“ odbacuje tu i manje veličine, „Too large“ tu i veće.
 - „Fits well“ ima prednost nad pravilima.
 - „Fits differently“ spušta pouzdanost.
+- Isti odgovor na komadu iz garderobe važi jednako, a ima prednost nad odgovorom sa stranice proizvoda.
 
 Odgovori se ne koriste za druge korisnike ni za obuku modela.
 
@@ -65,7 +75,7 @@ Obe tabele imaju RLS i testirane su sa dva naloga.
 
 ## Razlike u odnosu na `DATABASE_SCHEMA.md`
 
-- `fit_feedback` je posebna tabela, a ne kolona u `wardrobe_items`. Tako odgovor može da se da i za komad koji je samo isproban, i pre nego što garderoba postoji.
+- `fit_feedback` je posebna tabela za komade koji su samo isprobani. Za komade u garderobi odgovor je u koloni `wardrobe_items.fit_feedback`, kao u dokumentu.
 - `fit_recommendations` nema `variant_id`, jer predlog važi za veličinu u svim bojama.
 
 ## Promena pravila

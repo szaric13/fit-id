@@ -43,7 +43,7 @@ function recommended(changes: Partial<SizingInput> = {}) {
 const codes = (changes: Partial<SizingInput>) =>
   recommended(changes).reasons.map(({ code }) => code);
 
-// The first three examples are worked out by hand in docs/SMART_SIZE.md.
+// The first four examples are worked out by hand in docs/SMART_SIZE.md.
 test("example 1: a regular shirt with complete measurements", () => {
   expect(recommended()).toEqual({
     status: "recommended",
@@ -102,6 +102,24 @@ test("example 3: trousers where the hips rule out the smaller size", () => {
     { type: "hips", ease: 2, verdict: "intended" },
     { type: "thigh", ease: 6, verdict: "intended" },
   ]);
+});
+
+test("example 4: a waist that would slide down outweighs roomier hips", () => {
+  const sizes = [34, 36, 38, 40].map((label, i) => ({
+    label: String(label),
+    measurements: { waist: 66 + 4 * i, hips: 94 + 4 * i, thigh: 62 + 2 * i },
+  }));
+  const result = recommended({
+    category: "trousers",
+    cut: "relaxed",
+    stretch: "low",
+    sizes,
+    body: body({ waist: 70, hips: 96, thigh: 57 }),
+  });
+  expect(result).toMatchObject({
+    size: "38",
+    alternative: { size: "40", direction: "looser" },
+  });
 });
 
 test("preferences move the suggestion in the direction they name", () => {
