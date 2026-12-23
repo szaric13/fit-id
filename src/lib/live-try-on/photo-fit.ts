@@ -60,7 +60,7 @@ export const garmentPhotos = {
     length: 1,
   },
   hoodie: {
-    src: "/garments/hoodie-1.webp",
+    src: "/garments/hoodie-2.webp",
     center: 0.503,
     half: 0.258,
     shoulderY: 0.277,
