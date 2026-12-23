@@ -33,7 +33,7 @@ Konektor nema pristup ovim podešavanjima, pa ih unosi vlasnik projekta.
    - na Google nalogu uključi potvrdu u dva koraka i napravi App Password;
    - Host `smtp.gmail.com`, Port `465`, Username je tvoja Gmail adresa, a Password je App Password, ne lozinka naloga;
    - primaoci vide tvoju Gmail adresu kao pošiljaoca.
-3. **Authentication > Email Templates:** nalepi `supabase/templates/confirmation.html` (Confirm signup), `supabase/templates/recovery.html` (Reset password) i `supabase/templates/email_change.html` (Change email address). Na besplatnom planu ovo je [dostupno tek uz sopstveni SMTP](https://supabase.com/docs/guides/auth/auth-email-templates). **Bez toga ne rade promena zaboravljene lozinke i promena emaila**, jer naše stranice očekuju svoj oblik linka.
+3. **Authentication > Email Templates:** nalepi `supabase/templates/confirmation.html` (Confirm signup), `supabase/templates/recovery.html` (Reset password) i `supabase/templates/email_change.html` (Change email address). Na besplatnom planu ovo je [dostupno tek uz sopstveni SMTP](https://supabase.com/docs/guides/auth/auth-email-templates). Registracija i promena zaboravljene lozinke rade i sa standardnim Supabase šablonima, ali link za novu lozinku tada mora da se otvori u istom pregledaču u kom je zatražen. Naši šabloni nemaju to ograničenje. **Unutar `{{ }}` stoji oznaka koju Supabase sam popunjava, nikada adresa.**
 4. **Authentication > Sign In / Providers > Email:** najmanja dužina lozinke 10.
 
 ## Nova verzija

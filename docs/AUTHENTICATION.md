@@ -68,3 +68,14 @@
 - **Promena emaila** traži lozinku i potvrdu sa obe adrese. Zauzeta adresa dobija isti odgovor kao slobodna.
 - **Izvoz** je JSON sa svim podacima korisnika i linkovima ka slikama koji važe sat vremena.
 - **Brisanje naloga** traži lozinku. Baza dodatno proverava da je lozinka uneta u poslednjih 5 minuta i da u skladištu više nema fajlova korisnika.
+
+## Dve vrste linkova iz emaila
+
+| Šablon u Supabase-u | Šta link nosi | Ograničenje |
+|---|---|---|
+| Naš (`supabase/templates`) | `token_hash`, pravo na našu stranicu | Nema, radi u svakom pregledaču |
+| Standardni Supabase | Prvo ide na Supabase, pa se vraća sa `code` | Nova lozinka samo u pregledaču u kom je zatražena |
+
+- Povratnu adresu određuje `src/config/site.ts`: `SITE_URL` za sopstveni domen, inače `RENDER_EXTERNAL_URL`, koji Render sam upisuje. Nikada se ne uzima iz zahteva, jer posetilac može da ga izmisli.
+- Supabase prihvata povratnu adresu ako je na istom domenu kao **Site URL**. Pri promeni domena promeni oba.
+- Iskorišćen ili istekao link dobija jasnu poruku i dugme za nov.
