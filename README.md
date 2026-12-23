@@ -2,27 +2,33 @@
 
 **Your body. Your fit. Your wardrobe.**
 
-Web aplikacija u razvoju. Završena je Faza 0: osnova projekta, dizajn sistem, landing stranica i okvir aplikacije. Prijava, baza i AI još ne postoje.
+Web aplikacija u razvoju. Gotove su Faza 0 (osnova, dizajn sistem, landing) i Faza 1 (nalozi i prijava). Fit ID profil, katalog i AI još ne postoje.
 
 ## Pokretanje
 
-Potreban je Node.js 22 ili noviji.
+Potrebni su Node.js 22 ili noviji i Docker (za lokalni Supabase).
 
 ```bash
 npm install
 ```
 
 ```bash
+npx supabase start
+```
+
+Kopiraj `.env.example` u `.env.local` i upiši `API_URL` i `PUBLISHABLE_KEY` koje ispiše prethodna komanda. Zatim:
+
+```bash
 npm run dev
 ```
 
-Aplikacija je na http://localhost:3000. Za Fazu 0 nisu potrebne environment promenljive.
+Aplikacija je na http://localhost:3000, a emailovi koje lokalno šalje na http://localhost:54324. Bez `.env.local` landing radi, a stranice za prijavu javljaju da nalozi nisu dostupni.
 
 | Komanda | Šta radi |
 |---|---|
 | `npm run dev` | Razvojni server |
 | `npm run check` | Lint, provera tipova i produkcijski build |
-| `npm test` | Playwright testovi nad build-om (prvo pokreni `npm run build`) |
+| `npm test` | Playwright testovi nad build-om (prvo pokreni `npm run build` i `npx supabase start`) |
 
 Pre prvog testiranja instaliraj browser:
 
@@ -38,8 +44,10 @@ npx playwright install chromium
 - `src/components/ui` — shadcn/ui komponente prilagođene FIT ID-u
 - `src/config/navigation.ts` — navigacija na jednom mestu
 - `src/content/images.ts` — sve fotografije na jednom mestu
+- `src/lib/auth` — pravila, validacija i akcije za naloge
+- `supabase/migrations` — sve promene baze
 
-Dizajn odluke: `docs/DESIGN_SYSTEM.md`. Izvori fotografija: `docs/IMAGE_CREDITS.md`.
+Prijava i povezivanje Supabase projekta: `docs/AUTHENTICATION.md`. Dizajn odluke: `docs/DESIGN_SYSTEM.md`. Izvori fotografija: `docs/IMAGE_CREDITS.md`.
 
 ---
 
