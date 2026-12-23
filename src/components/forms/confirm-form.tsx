@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { initialFormState, type FormState } from "@/lib/form-state";
@@ -21,6 +21,7 @@ export function ConfirmForm({
   question,
   confirmLabel,
 }: ConfirmFormProps) {
+  const questionId = useId();
   const [asking, setAsking] = useState(false);
   const [state, formAction, pending] = useActionState(action, initialFormState);
 
@@ -37,13 +38,13 @@ export function ConfirmForm({
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <p id="confirm-question">{question}</p>
+      <p id={questionId}>{question}</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
           variant="destructive"
           disabled={pending}
-          aria-describedby="confirm-question"
+          aria-describedby={questionId}
         >
           {pending ? "Removing…" : confirmLabel}
         </Button>
@@ -52,7 +53,7 @@ export function ConfirmForm({
           type="button"
           variant="outline"
           autoFocus
-          aria-describedby="confirm-question"
+          aria-describedby={questionId}
           onClick={() => setAsking(false)}
         >
           Keep

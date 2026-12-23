@@ -62,9 +62,9 @@ export const appSectionsByKey = {
     slug: "try-on",
     label: "Try-On",
     icon: ScanLine,
-    emptyTitle: "No try-on sessions",
+    emptyTitle: "Virtual Try-On is not ready",
     description:
-      "Your simulations will be private to you, and you will be able to delete them at any time.",
+      "See a product on a photo of you. The pictures are private and yours to delete.",
   },
   history: {
     slug: "history",

@@ -11,7 +11,9 @@
     "check": "npm run lint && npm run typecheck && npm run build",
     "test": "playwright test",
     "catalog:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.import scripts/import-catalog.mts",
-    "catalog:demo": "npm run catalog:import -- demo-atelier data/demo/demo-atelier-rs.csv --complete && npm run catalog:import -- demo-atelier data/demo/demo-atelier-es.csv --complete && npm run catalog:import -- demo-studio data/demo/demo-studio-rs.csv --complete"
+    "catalog:demo": "npm run catalog:import -- demo-atelier data/demo/demo-atelier-rs.csv --complete && npm run catalog:import -- demo-atelier data/demo/demo-atelier-es.csv --complete && npm run catalog:import -- demo-studio data/demo/demo-studio-rs.csv --complete",
+    "catalog:demo-try-on": "npm run catalog:import -- demo-studio data/demo/demo-try-on-rs.csv",
+    "try-on:cleanup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.import scripts/clean-try-on.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -26,6 +28,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.1",
+    "sharp": "^0.35.6",
     "tw-animate-css": "^1.5.0",
     "zod": "^4.6.7"
   },

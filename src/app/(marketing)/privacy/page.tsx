@@ -18,6 +18,12 @@ export default function PrivacyPage() {
         are kept until you remove them.
       </p>
       <p>
+        Virtual Try-On is optional and asks for your agreement first, which
+        names the company that makes the picture. Your photo is deleted after 30
+        days without a new picture, and pictures after 7 days unless you keep
+        them. Taking back your agreement deletes them all.
+      </p>
+      <p>
         There is no analytics. The full policy will be published here before the
         public launch.
       </p>

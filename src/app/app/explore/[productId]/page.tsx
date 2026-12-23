@@ -18,6 +18,8 @@ import { priceLabel } from "@/lib/catalog/format-price";
 import { getProduct } from "@/lib/catalog/queries";
 import { formatDate } from "@/lib/format-date";
 import { getSizeAdvice } from "@/lib/sizing/queries";
+import { getTryOnProvider } from "@/lib/try-on/config";
+import { tryOnImage } from "@/lib/try-on/definitions";
 import { isInWishlist } from "@/lib/wardrobe/queries";
 
 export const metadata: Metadata = { title: "Product" };
@@ -96,6 +98,13 @@ export default async function ProductPage({
                 Add to wardrobe
               </Link>
             </Button>
+            {getTryOnProvider() && tryOnImage(product) ? (
+              <Button asChild variant="outline">
+                <Link href={`/app/try-on?product=${product.id}`}>
+                  Try it on
+                </Link>
+              </Button>
+            ) : null}
           </div>
           <SmartSizePanel product={product} advice={advice} />
           <h2 className="mt-10 text-xl font-medium">Sizes</h2>
