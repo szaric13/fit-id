@@ -2,7 +2,7 @@
 
 **Your body. Your fit. Your wardrobe.**
 
-Web aplikacija u razvoju. Gotove su Faza 0 (osnova, dizajn sistem, landing) i Faza 1 (nalozi i prijava). Fit ID profil, katalog i AI još ne postoje.
+Web aplikacija u razvoju. Gotove su Faza 0 (osnova, dizajn sistem, landing), Faza 1 (nalozi i prijava) i Faza 2 (profil i mere). Katalog, Smart Size i AI još ne postoje.
 
 ## Pokretanje
 
@@ -47,7 +47,7 @@ npx playwright install chromium
 - `src/lib/auth` — pravila, validacija i akcije za naloge
 - `supabase/migrations` — sve promene baze
 
-Prijava i povezivanje Supabase projekta: `docs/AUTHENTICATION.md`. Dizajn odluke: `docs/DESIGN_SYSTEM.md`. Izvori fotografija: `docs/IMAGE_CREDITS.md`.
+Prijava i Supabase: `docs/AUTHENTICATION.md`. Profil i mere: `docs/FIT_PROFILE.md`. Objavljivanje: `docs/DEPLOYMENT.md`. Dizajn odluke: `docs/DESIGN_SYSTEM.md`. Izvori fotografija: `docs/IMAGE_CREDITS.md`.
 
 ---
 
