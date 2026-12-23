@@ -76,3 +76,14 @@ test("search engines are asked not to list the unfinished site", async ({
     "noindex, nofollow",
   );
 });
+
+test("pages may only talk to this site", async ({ page }) => {
+  await page.goto("/");
+  const answer = await page.evaluate(() =>
+    fetch("https://example.com/", { method: "POST", mode: "no-cors" }).then(
+      () => "sent",
+      () => "blocked",
+    ),
+  );
+  expect(answer).toBe("blocked");
+});
