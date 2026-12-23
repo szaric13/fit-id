@@ -52,6 +52,9 @@ supabase/.branches/
 # Saved login used by the tests
 /tests/.auth/
 
+# Copied from the MediaPipe package before each build
+/public/vision/wasm/
+
 # Local try-on service
 /services/try-on/weights
 /services/try-on/venv/

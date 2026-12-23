@@ -22,8 +22,6 @@ export type AppSection = {
   label: string;
   icon: LucideIcon;
   description: string;
-  /** Shown until the area is built. */
-  emptyTitle?: string;
 };
 
 export const appHome = { href: "/app", label: "Overview", icon: Home } as const;
@@ -62,9 +60,7 @@ export const appSectionsByKey = {
     slug: "try-on",
     label: "Try-On",
     icon: ScanLine,
-    emptyTitle: "Virtual Try-On is not ready",
-    description:
-      "See a product on a photo of you. The pictures are private and yours to delete.",
+    description: "See clothes on you, live in front of your camera.",
   },
   history: {
     slug: "history",

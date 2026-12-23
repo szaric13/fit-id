@@ -98,6 +98,13 @@ export default async function ProductPage({
                 Add to wardrobe
               </Link>
             </Button>
+            {product.category === "shoes" ? null : (
+              <Button asChild variant="outline">
+                <Link href={`/app/try-on/live?product=${product.id}`}>
+                  Live mirror
+                </Link>
+              </Button>
+            )}
             {getTryOnProvider() && tryOnImage(product) ? (
               <Button asChild variant="outline">
                 <Link href={`/app/try-on?product=${product.id}`}>

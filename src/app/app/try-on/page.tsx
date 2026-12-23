@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SectionPlaceholder } from "@/components/app-shell/section-placeholder";
 import { ProductImage } from "@/components/catalog/product-image";
 import { ConfirmForm } from "@/components/forms/confirm-form";
 import { PageLinks } from "@/components/page-links";
@@ -9,7 +8,7 @@ import { PhotoForm } from "@/components/try-on/photo-form";
 import { PrivatePicture } from "@/components/try-on/private-picture";
 import { SessionCard } from "@/components/try-on/session-card";
 import { StartForm } from "@/components/try-on/start-form";
-import { appSectionsByKey } from "@/config/navigation";
+import { Button } from "@/components/ui/button";
 import { parsePage } from "@/lib/pagination";
 import { deletePhoto, withdrawTryOnConsent } from "@/lib/try-on/actions";
 import { getTryOnProvider } from "@/lib/try-on/config";
@@ -31,11 +30,40 @@ const photoTips = [
   "Wear something close-fitting. Loose clothes can show through.",
 ];
 
+function LiveMirrorLink() {
+  return (
+    <section className="mt-10 mb-10 bg-sand p-6 sm:p-8">
+      <h2 className="text-xl font-medium">Live mirror</h2>
+      <p className="mt-3 mb-6 max-w-xl leading-relaxed">
+        See clothes move with you in front of your camera. It runs on your
+        device, so nobody receives the picture.
+      </p>
+      <Button asChild>
+        <Link href="/app/try-on/live">Open the live mirror</Link>
+      </Button>
+    </section>
+  );
+}
+
 export default async function TryOnPage({
   searchParams,
 }: PageProps<"/app/try-on">) {
   const provider = getTryOnProvider();
-  if (!provider) return <SectionPlaceholder section={appSectionsByKey.tryOn} />;
+  if (!provider) {
+    return (
+      <>
+        <h1 className="text-title">Try-On</h1>
+        <LiveMirrorLink />
+        <section className="border-t pt-10">
+          <h2 className="text-xl font-medium">AI pictures</h2>
+          <p className="mt-3 max-w-xl leading-relaxed text-muted-foreground">
+            A picture of you wearing a product, made by AI. This is not
+            available on this site yet.
+          </p>
+        </section>
+      </>
+    );
+  }
 
   const isDemo = provider.id === "demo";
   const demoNote = isDemo ? (
@@ -49,6 +77,8 @@ export default async function TryOnPage({
     return (
       <>
         <h1 className="text-title">Try-On</h1>
+        <LiveMirrorLink />
+        <h2 className="text-xl font-medium">AI pictures</h2>
         <p className="text-lead mt-4 max-w-2xl text-muted-foreground">
           AI makes a picture of you wearing a product. It shows how the piece
           could look, not whether it fits.
@@ -90,6 +120,8 @@ export default async function TryOnPage({
   return (
     <>
       <h1 className="text-title">Try-On</h1>
+      <LiveMirrorLink />
+      <h2 className="text-xl font-medium">AI pictures</h2>
       {demoNote}
       <div className="mt-10 grid gap-12 border-t pt-10 lg:grid-cols-2 lg:gap-16">
         <section>

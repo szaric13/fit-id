@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Third-party program, copied by scripts/copy-vision.mjs.
+    "public/vision/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

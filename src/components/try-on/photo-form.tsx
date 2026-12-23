@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useCallback, useRef, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
+import { CameraCapture } from "@/components/try-on/camera-capture";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { initialFormState } from "@/lib/form-state";
@@ -12,6 +13,17 @@ export function PhotoForm({ replaces }: { replaces: boolean }) {
   const [state, action, pending] = useActionState(savePhoto, initialFormState);
   // Checked here too, because the server cuts off much larger uploads.
   const [tooLarge, setTooLarge] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  /** Puts the camera photo where a chosen file would be. */
+  const takePhoto = useCallback((file: File) => {
+    const files = new DataTransfer();
+    files.items.add(file);
+    if (inputRef.current) inputRef.current.files = files.files;
+    setTooLarge(file.size > MAX_PHOTO_BYTES);
+    // Sent at once: the visitor has just posed for exactly this photo.
+    inputRef.current?.form?.requestSubmit();
+  }, []);
   const error = tooLarge
     ? "Choose a photo of at most 8 MB."
     : state.fieldErrors?.photo?.[0];
@@ -23,6 +35,7 @@ export function PhotoForm({ replaces }: { replaces: boolean }) {
           {replaces ? "Use another photo" : "Photo of you"}
         </Label>
         <input
+          ref={inputRef}
           id="photo"
           name="photo"
           type="file"
@@ -51,6 +64,7 @@ export function PhotoForm({ replaces }: { replaces: boolean }) {
         </Button>
         <FormMessage state={state} />
       </div>
+      <CameraCapture onPhoto={takePhoto} />
     </form>
   );
 }
