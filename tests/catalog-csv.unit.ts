@@ -75,6 +75,8 @@ for (const [name, change, message] of [
   ["decimal comma", { chest_cm: "97,5" }, "chest_cm must be centimetres"],
   ["millimetres", { chest_cm: "975" }, "chest_cm must be from 5 to 300"],
   ["unclear stock", { availability: "yes" }, "availability must be one of"],
+  ["try-on without image", { image_try_on: "yes" }, "image_try_on needs an"],
+  ["unclear try-on", { image_try_on: "true" }, "image_try_on must be yes or"],
   [
     "image without rights",
     { image_url: "https://a.com/a.jpg", image_alt: "Shirt" },
@@ -122,7 +124,12 @@ test("reports unusable headers and files", () => {
 });
 
 test("the demo files are valid", () => {
-  for (const file of ["demo-atelier-rs", "demo-atelier-es", "demo-studio-rs"]) {
+  for (const file of [
+    "demo-atelier-rs",
+    "demo-atelier-es",
+    "demo-studio-rs",
+    "demo-try-on-rs",
+  ]) {
     const content = readFileSync(`data/demo/${file}.csv`, "utf8");
     expect(errorsOf(content)).toEqual([]);
   }
@@ -152,4 +159,20 @@ test("sizes are listed from small to large", () => {
     "38",
     "One size",
   ]);
+});
+
+test("processing an image needs its own permission", () => {
+  const image = {
+    image_url: "https://a.com/a.jpg",
+    image_alt: "Shirt",
+    image_rights: "Permitted by A",
+  };
+  const allowed = (changes: Record<string, string>) => {
+    const result = parseCatalogCsv(csv({ ...image, ...changes }));
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    return result.products[0].images[0].allowsTryOn;
+  };
+  expect(allowed({})).toBe(false);
+  expect(allowed({ image_try_on: "no" })).toBe(false);
+  expect(allowed({ image_try_on: "yes" })).toBe(true);
 });

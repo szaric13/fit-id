@@ -73,7 +73,7 @@ export async function getProduct(id: string) {
       `id, name, description, category, department, cut, material, stretch,
        market, product_url, source, source_updated_at, last_synced_at,
        brands (name, slug, is_demo),
-       product_images (image_url, alt, position),
+       product_images (image_url, alt, position, allows_try_on),
        product_variants (
          id, size_label, color, price, currency, availability, position,
          product_measurements (measurement_type, value)

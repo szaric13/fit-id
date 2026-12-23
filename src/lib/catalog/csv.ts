@@ -64,6 +64,11 @@ const productColumns = {
   image_url: optional(httpsUrl),
   image_alt: optional(text(300)),
   image_rights: optional(text(300)),
+  // Showing an image and processing it with AI are separate permissions.
+  image_try_on: z.preprocess(
+    (value) => emptyToNull(value) ?? "no",
+    z.enum(["yes", "no"], { error: "must be yes or no" }),
+  ),
   source_updated_at: optional(
     z.iso.datetime({
       offset: true,
@@ -104,6 +109,9 @@ const rowSchema = z
     const { currency } = markets[row.market];
     if (row.currency !== null && row.currency !== currency) {
       report("currency", `must be ${currency} for market ${row.market}`);
+    }
+    if (row.image_url === null && row.image_try_on === "yes") {
+      report("image_try_on", "needs an image_url");
     }
     if (row.image_url !== null) {
       if (row.image_alt === null)
@@ -149,7 +157,12 @@ export type CatalogProduct = {
   stretch: string | null;
   productUrl: string | null;
   sourceUpdatedAt: string | null;
-  images: { url: string; alt: string; rights: string }[];
+  images: {
+    url: string;
+    alt: string;
+    rights: string;
+    allowsTryOn: boolean;
+  }[];
   variants: CatalogVariant[];
 };
 
@@ -193,7 +206,14 @@ function toProduct(row: Row): CatalogProduct {
     sourceUpdatedAt: row.source_updated_at,
     images:
       row.image_url && row.image_alt && row.image_rights
-        ? [{ url: row.image_url, alt: row.image_alt, rights: row.image_rights }]
+        ? [
+            {
+              url: row.image_url,
+              alt: row.image_alt,
+              rights: row.image_rights,
+              allowsTryOn: row.image_try_on === "yes",
+            },
+          ]
         : [],
     variants: [],
   };
