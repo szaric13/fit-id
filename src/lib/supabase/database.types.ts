@@ -114,6 +114,90 @@ export type Database = {
         };
         Relationships: [];
       };
+      fit_feedback: {
+        Row: {
+          created_at: string;
+          id: string;
+          outcome: string;
+          product_id: string;
+          size_label: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          outcome: string;
+          product_id: string;
+          size_label: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          outcome?: string;
+          product_id?: string;
+          size_label?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fit_feedback_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fit_recommendations: {
+        Row: {
+          confidence: string | null;
+          created_at: string;
+          explanation: NonNullable<Json>;
+          id: string;
+          product_id: string;
+          recommended_size: string | null;
+          rules_version: number;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          confidence?: string | null;
+          created_at?: string;
+          explanation?: NonNullable<Json>;
+          id?: string;
+          product_id: string;
+          recommended_size?: string | null;
+          rules_version: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          confidence?: string | null;
+          created_at?: string;
+          explanation?: NonNullable<Json>;
+          id?: string;
+          product_id?: string;
+          recommended_size?: string | null;
+          rules_version?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fit_recommendations_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       product_images: {
         Row: {
           alt: string;
