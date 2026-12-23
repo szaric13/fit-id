@@ -200,6 +200,7 @@ export type Database = {
       };
       product_images: {
         Row: {
+          allows_try_on: boolean;
           alt: string;
           id: string;
           image_url: string;
@@ -209,6 +210,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          allows_try_on?: boolean;
           alt: string;
           id?: string;
           image_url: string;
@@ -217,6 +219,7 @@ export type Database = {
           rights: string;
         };
         Update: {
+          allows_try_on?: boolean;
           alt?: string;
           id?: string;
           image_url?: string;
@@ -466,6 +469,104 @@ export type Database = {
           },
         ];
       };
+      try_on_sessions: {
+        Row: {
+          brand_name: string;
+          created_at: string;
+          error_code: string | null;
+          finished_at: string | null;
+          id: string;
+          is_demo: boolean;
+          kept: boolean;
+          product_id: string | null;
+          product_name: string;
+          provider: string;
+          provider_job: string | null;
+          status: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          brand_name: string;
+          created_at?: string;
+          error_code?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          is_demo: boolean;
+          kept?: boolean;
+          product_id?: string | null;
+          product_name: string;
+          provider: string;
+          provider_job?: string | null;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          brand_name?: string;
+          created_at?: string;
+          error_code?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          is_demo?: boolean;
+          kept?: boolean;
+          product_id?: string | null;
+          product_name?: string;
+          provider?: string;
+          provider_job?: string | null;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "try_on_sessions_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      try_on_settings: {
+        Row: {
+          daily_total_limit: number;
+          daily_user_limit: number;
+          enabled: boolean;
+          id: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          daily_total_limit?: number;
+          daily_user_limit?: number;
+          enabled?: boolean;
+          id?: boolean;
+        };
+        Update: {
+          daily_total_limit?: number;
+          daily_user_limit?: number;
+          enabled?: boolean;
+          id?: boolean;
+        };
+        Relationships: [];
+      };
+      try_on_usage: {
+        Row: {
+          day: string;
+          used: number;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          used: number;
+          user_id: string;
+        };
+        Update: {
+          day?: string;
+          used?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       user_consents: {
         Row: {
           consent_type: string;
@@ -601,6 +702,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      can_write_try_on_file: { Args: { p_name: string }; Returns: boolean };
       catalog_facets: {
         Args: { p_market: string };
         Returns: {
@@ -609,6 +711,13 @@ export type Database = {
           sizes: string[];
         }[];
       };
+      expired_try_on_files: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          name: string;
+        }[];
+      };
+      grant_try_on_consent: { Args: { p_version: string }; Returns: undefined };
       import_catalog: {
         Args: {
           p_brand: string;
@@ -618,6 +727,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      is_own_try_on_file: { Args: { p_name: string }; Returns: boolean };
       search_products: {
         Args: {
           p_brand?: string;
@@ -647,6 +757,14 @@ export type Database = {
           price_to: number;
           total_count: number;
         }[];
+      };
+      start_try_on: {
+        Args: { p_product_id: string; p_provider: string };
+        Returns: string;
+      };
+      withdraw_try_on_consent: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
     };
     Enums: {
