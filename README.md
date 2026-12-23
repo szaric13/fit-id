@@ -2,7 +2,7 @@
 
 **Your body. Your fit. Your wardrobe.**
 
-Web aplikacija u razvoju. Gotove su Faza 0 (osnova, dizajn sistem, landing), Faza 1 (nalozi i prijava), Faza 2 (profil i mere), Faza 3 (katalog i CSV uvoz), Faza 4 (Smart Size) i Faza 5 (garderoba, wishlist i istorija veličina). Faza 6 (Virtual Try-On) je pripremljena, ali isključena dok se ne izabere AI servis.
+Web aplikacija u razvoju. Gotove su Faza 0 (osnova, dizajn sistem, landing), Faza 1 (nalozi i prijava), Faza 2 (profil i mere), Faza 3 (katalog i CSV uvoz), Faza 4 (Smart Size) i Faza 5 (garderoba, wishlist i istorija veličina). Faza 6 (Virtual Try-On) radi besplatno na sopstvenom računaru, a na internetu je isključena.
 
 ## Pokretanje
 
