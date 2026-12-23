@@ -2,7 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { expectQualityPage } from "./helpers/page-quality";
 
-for (const path of ["/app", "/app/fit-id", "/app/wardrobe", "/app/settings"]) {
+for (const path of [
+  "/app",
+  "/app/fit-id",
+  "/app/explore?market=RS&brand=demo-atelier",
+  "/app/wardrobe",
+  "/app/settings",
+]) {
   test(`${path} is accessible and fits the viewport`, async ({ page }) => {
     await expectQualityPage(page, path);
   });
@@ -43,4 +49,12 @@ test("an open measurement form is accessible", async ({ page }) => {
   await expect(page.getByLabel("Chest (cm)")).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => [id, nodes[0]?.html])).toEqual([]);
+});
+
+test("a product page is accessible and fits the viewport", async ({ page }) => {
+  await page.goto("/app/explore?market=RS&brand=demo-atelier");
+  const href = await page
+    .getByRole("link", { name: "Poplin Shirt" })
+    .getAttribute("href");
+  await expectQualityPage(page, href ?? "");
 });

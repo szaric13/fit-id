@@ -3,7 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
-const port = 3100;
+// Another port lets two groups of projects run side by side.
+const port = Number(process.env.TEST_PORT ?? 3100);
 const tablet = {
   ...devices["Desktop Chrome"],
   viewport: { width: 820, height: 1180 },
@@ -39,6 +40,12 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...use, storageState: "tests/.auth/user.json" },
     })),
+    {
+      name: "catalog",
+      testMatch: /catalog\.spec\.ts/,
+      dependencies: ["setup"],
+      use: { ...desktop, storageState: "tests/.auth/user.json" },
+    },
     {
       name: "accounts",
       testMatch: /(auth|fit-profile)\.spec\.ts/,

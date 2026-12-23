@@ -108,11 +108,11 @@ test("a measurement can be changed and removed", async ({ page }) => {
   await saveChest(page, "97");
   await expect(row(page, "Chest")).toContainText("97 cm");
   // The open panel grows after saving, and must not cut the form off.
-  await page.getByLabel("Chest (cm)").scrollIntoViewIfNeeded();
-  await expect(page.getByLabel("Chest (cm)")).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Remove" })).toBeInViewport({
-    ratio: 1,
-  });
+  const cutOff = () =>
+    page
+      .getByRole("region", { name: /^Chest/ })
+      .evaluate((panel) => panel.scrollHeight - panel.clientHeight);
+  await expect.poll(cutOff).toBeLessThanOrEqual(1);
   await saveChest(page, "99");
   await expect(row(page, "Chest")).toContainText("99 cm");
   await page.getByRole("button", { name: "Remove" }).click();
