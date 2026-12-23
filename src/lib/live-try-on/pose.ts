@@ -7,6 +7,8 @@ export type Joint = Point & {
 
 /** Left and right are the person's own, as in the MediaPipe pose model. */
 const jointIndexes = {
+  leftEar: 7,
+  rightEar: 8,
   leftShoulder: 11,
   rightShoulder: 12,
   leftElbow: 13,

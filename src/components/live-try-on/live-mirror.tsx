@@ -11,8 +11,14 @@ import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { colorFor } from "@/lib/live-try-on/colors";
-import { drawFrame } from "@/lib/live-try-on/draw";
+import { drawFrame, drawPhotoFrame } from "@/lib/live-try-on/draw";
 import type { LiveBody } from "@/lib/live-try-on/fit";
+import { createLightReader } from "@/lib/live-try-on/light";
+import { fitPhoto, garmentPhotos } from "@/lib/live-try-on/photo-fit";
+import {
+  createPhotoLayer,
+  type PhotoLayer,
+} from "@/lib/live-try-on/photo-layer";
 import { readPose, smoothPose, type Pose } from "@/lib/live-try-on/pose";
 import { loadPoseReader, type PoseReader } from "@/lib/live-try-on/pose-model";
 import type { LiveProduct } from "@/lib/live-try-on/products";
@@ -28,6 +34,8 @@ type Hint = keyof typeof hints;
 /** Frames in a row before a hint appears, so that it does not flicker. */
 const HINT_AFTER = 12;
 const TIMER_SECONDS = 5;
+/** Drawing that takes longer than this many milliseconds gets a break. */
+const SLOW_DRAWING = 30;
 
 type LiveMirrorProps = {
   products: LiveProduct[];
@@ -43,6 +51,7 @@ export function LiveMirror({
   const { videoRef, isOn, facing, canSwitch, start, stop } = useCamera();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const readerRef = useRef<PoseReader | null>(null);
+  const photoLayerRef = useRef<PhotoLayer | null>(null);
 
   const [productId, setProductId] = useState(
     products.some(({ id }) => id === initialProductId)
@@ -74,10 +83,17 @@ export function LiveMirror({
     hips: size?.hips,
     length: size?.length,
   };
-  const latest = useRef({ garment, color, body });
+  const { photo: fabric } = product;
+  const latest = useRef({ garment, color, body, fabric });
   useEffect(() => {
-    latest.current = { garment, color, body };
+    latest.current = { garment, color, body, fabric };
   });
+
+  useEffect(() => {
+    if (!isOn || !fabric) return;
+    photoLayerRef.current ??= createPhotoLayer();
+    photoLayerRef.current?.load(fabric);
+  }, [isOn, fabric]);
 
   async function open(wanted: Facing) {
     setMessage(undefined);
@@ -107,6 +123,8 @@ export function LiveMirror({
     let frame = 0;
     let lastTime = -1;
     let restUntil = 0;
+    let pauseUntil = 0;
+    const readLight = createLightReader();
     let pose: Pose | null = null;
     let waiting: Hint | null = null;
     let waited = 0;
@@ -114,6 +132,7 @@ export function LiveMirror({
     const draw = () => {
       frame = requestAnimationFrame(draw);
       if (!video.videoWidth || video.currentTime === lastTime) return;
+      if (performance.now() < pauseUntil) return;
       lastTime = video.currentTime;
       const { videoWidth: width, videoHeight: height } = video;
       if (canvas.width !== width || canvas.height !== height) {
@@ -139,14 +158,34 @@ export function LiveMirror({
       const result = pose
         ? garmentShape(pose, current.garment, current.body)
         : null;
-      drawFrame(
-        context,
-        video,
-        { width, height },
-        result?.visible
-          ? { shape: result.shape, color: colorFor(current.color ?? null) }
-          : null,
-      );
+      const started = performance.now();
+      const size = { width, height };
+      const color = colorFor(current.color ?? null);
+      const layer = photoLayerRef.current;
+      const { fabric } = current;
+      if (pose && result?.visible && fabric && layer?.has(fabric)) {
+        const photo = garmentPhotos[fabric];
+        const fit = fitPhoto(photo, pose, current.garment, current.body);
+        const look = { color, light: readLight(video, started) };
+        drawPhotoFrame(
+          context,
+          video,
+          size,
+          pose,
+          result.shape,
+          photo.longSleeves,
+          (part) => layer.render(fabric, fit, look, size, part),
+        );
+      } else {
+        drawFrame(
+          context,
+          video,
+          size,
+          result?.visible ? { shape: result.shape, color } : null,
+        );
+      }
+      const drawing = performance.now() - started;
+      pauseUntil = drawing > SLOW_DRAWING ? started + drawing * 2 : 0;
 
       if (!looks) return;
       const needs = result
@@ -167,6 +206,8 @@ export function LiveMirror({
     () => () => {
       readerRef.current?.close();
       readerRef.current = null;
+      photoLayerRef.current?.close();
+      photoLayerRef.current = null;
     },
     [],
   );
@@ -215,7 +256,7 @@ export function LiveMirror({
           <canvas
             ref={canvasRef}
             role="img"
-            aria-label={`Camera picture with ${product.name} drawn on you`}
+            aria-label={`Camera picture of you with ${product.name}`}
             className={cn(
               "max-h-[75svh] max-w-full",
               !isOn && "hidden",
@@ -337,9 +378,10 @@ export function LiveMirror({
         ) : null}
         <p className="text-sm leading-relaxed text-muted-foreground">
           {product.isDemo ? "Demo product. " : ""}
-          This is a drawing based on the category, color and measurements, not a
-          photo of the piece. It gives an idea of width and length, not proof of
-          fit.
+          {fabric
+            ? "The fabric is an AI-generated picture that follows your body, not a photo of this piece."
+            : "This is a drawing based on the category, color and measurements, not a photo of the piece."}{" "}
+          It gives an idea of width and length, not proof of fit.
         </p>
       </div>
     </div>

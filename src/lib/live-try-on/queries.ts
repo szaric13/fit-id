@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/user";
 import type { Market } from "@/lib/catalog/definitions";
 import { getFitProfile } from "@/lib/fit-profile/queries";
 import type { LiveBody } from "@/lib/live-try-on/fit";
+import { photoFor } from "@/lib/live-try-on/photo-fit";
 import type { LiveProduct } from "@/lib/live-try-on/products";
 import { getSuggestedSizes } from "@/lib/sizing/queries";
 import { toSizeOptions } from "@/lib/sizing/size-options";
@@ -55,6 +56,7 @@ export async function getLiveProducts(market: Market): Promise<LiveProduct[]> {
       }),
     ),
     suggestedSize: suggested.get(product.id) ?? null,
+    photo: photoFor(product.category as LiveProduct["category"], product.name),
   }));
 }
 

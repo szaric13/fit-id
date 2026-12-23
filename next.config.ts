@@ -38,16 +38,16 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      {
-        // About 20 MB. The address changes with the version, see visionPath.
-        source: "/vision/:path*",
+      // Both kinds of files get a new address when they change, see visionPath.
+      ...["/vision/:path*", "/garments/:path*"].map((source) => ({
+        source,
         headers: [
           {
             key: "Cache-Control",
             value: "public, max-age=31536000, immutable",
           },
         ],
-      },
+      })),
     ];
   },
   turbopack: {

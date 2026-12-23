@@ -45,13 +45,13 @@ export type ShapeResult =
   | { visible: false; missing: "shoulders" | "legs" };
 
 /** 1 is the person's left, which is on the right of the camera picture. */
-type Side = 1 | -1;
+export type Side = 1 | -1;
 const sides: Side[] = [1, -1];
 
 const isVisible = (...joints: Joint[]) =>
   joints.every(({ visibility }) => visibility >= 0.5);
 
-const add = (a: Point, b: Point, scale = 1): Point => ({
+export const add = (a: Point, b: Point, scale = 1): Point => ({
   x: a.x + b.x * scale,
   y: a.y + b.y * scale,
 });
@@ -59,13 +59,13 @@ const between = (a: Point, b: Point, share = 0.5): Point => ({
   x: a.x + (b.x - a.x) * share,
   y: a.y + (b.y - a.y) * share,
 });
-function direction(from: Point, to: Point): Point {
+export function direction(from: Point, to: Point): Point {
   const length = distance(from, to) || 1;
   return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
 }
 
 /** The body as a small map: `across` runs to its left, `down` to the feet. */
-type Frame = {
+export type Frame = {
   top: Point;
   across: Point;
   down: Point;
@@ -79,7 +79,7 @@ type Frame = {
   at: (sideways: number, below: number) => Point;
 };
 
-function readFrame(pose: Pose): Frame {
+export function readFrame(pose: Pose): Frame {
   const { leftShoulder, rightShoulder, leftHip, rightHip } = pose;
   const top = between(leftShoulder, rightShoulder);
   const across = direction(rightShoulder, leftShoulder);
@@ -109,7 +109,7 @@ function readFrame(pose: Pose): Frame {
 }
 
 /** The knees are then about as high as the hips. */
-function isSeated(pose: Pose, { down, torso }: Frame) {
+export function isSeated(pose: Pose, { down, torso }: Frame) {
   const { leftHip, rightHip, leftKnee, rightKnee } = pose;
   if (!isVisible(leftHip, rightHip, leftKnee, rightKnee)) return false;
   const hips = between(leftHip, rightHip);
@@ -163,7 +163,11 @@ function along(edge: Edge, { middle, second }: Limb, back = false): Step {
     : ["C", nearBend, nearEnd, edge.end];
 }
 
-function readArm(pose: Pose, { across, down, width }: Frame, side: Side) {
+export function readArm(
+  pose: Pose,
+  { across, down, width }: Frame,
+  side: Side,
+) {
   const [shoulder, elbow, wrist, hand] =
     side === 1
       ? [pose.leftShoulder, pose.leftElbow, pose.leftWrist, pose.leftHand]

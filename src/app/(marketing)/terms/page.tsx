@@ -25,7 +25,7 @@ const sections = [
   {
     heading: "Pictures are not proof",
     paragraphs: [
-      "The live mirror shows a drawing, and AI pictures are generated. Colors, length and fit can differ from the real piece.",
+      "The live mirror shows drawings and generated fabrics, and AI pictures are generated. Colors, length and fit can differ from the real piece.",
       "For AI pictures you must be 18 or older and may only use photos of yourself.",
     ],
   },
