@@ -1,7 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { colorFor } from "../src/lib/live-try-on/colors";
 import { drawnLength, drawnWidth } from "../src/lib/live-try-on/fit";
+import { lightFrom } from "../src/lib/live-try-on/light";
 import {
+  fitPhoto,
+  garmentPhotos,
+  photoFor,
+} from "../src/lib/live-try-on/photo-fit";
+import {
+  distance,
   readPose,
   smoothPose,
   type Joint,
@@ -16,6 +23,8 @@ import {
 /** A person of 1000 pixels facing the camera, with hanging arms. */
 function standing(changes: Partial<Record<keyof Pose, Partial<Joint>>> = {}) {
   const joints: Record<keyof Pose, [number, number]> = {
+    leftEar: [530, 150],
+    rightEar: [470, 150],
     leftShoulder: [600, 250],
     rightShoulder: [400, 250],
     leftElbow: [630, 410],
@@ -220,4 +229,96 @@ test("color words of a source become screen colors", () => {
   expect(colorFor("Dark red")).toBe(colorFor("red"));
   expect(colorFor("BLACK")).toBe(colorFor("black"));
   expect(colorFor("Aubergine")).toBe(colorFor(null));
+});
+
+const { tee: teePhoto, hoodie: hoodiePhoto } = garmentPhotos;
+const hoodie = { category: "knitwear", cut: "relaxed" } as const;
+
+test("only T-shirts and hoodies are shown as fabric", () => {
+  expect(photoFor("tshirts", "Heavyweight T-Shirt")).toBe("tee");
+  expect(photoFor("knitwear", "Heavyweight Hoodie")).toBe("hoodie");
+  expect(photoFor("knitwear", "Chunky Roll-Neck Jumper")).toBeNull();
+  expect(photoFor("outerwear", "Hooded Parka")).toBeNull();
+});
+
+test("the fabric covers the body and grows with the size", () => {
+  const body = { chest: 94, shoulder_width: 44 };
+  const corners = (chest: number, length: number) => {
+    const fit = fitPhoto(teePhoto, standing(), { ...tee, chest, length }, body);
+    const y = teePhoto.hemY;
+    return [-1, 1].map((side) =>
+      fit.body({ x: teePhoto.center + side * teePhoto.half, y }),
+    );
+  };
+  const [left, right] = corners(98, 66);
+  const [largeLeft, largeRight] = corners(118, 74);
+  expect(left.x + right.x).toBeCloseTo(1000, 0);
+  expect(left.x).toBeLessThan(435);
+  expect(left.y).toBeGreaterThan(550);
+  expect(largeRight.x - largeLeft.x).toBeGreaterThan(right.x - left.x);
+  expect(largeLeft.y).toBeGreaterThan(left.y);
+});
+
+test("sleeves follow the arms and stay attached to the shoulders", () => {
+  const [shoulder, , cuff] = hoodiePhoto.arm;
+  const poses = [
+    standing(),
+    standing({
+      rightElbow: { x: 230, y: 250 },
+      rightWrist: { x: 80, y: 250 },
+    }),
+    standing({ rightWrist: { x: 480, y: 400, z: -80 } }),
+  ];
+  for (const pose of poses) {
+    const fit = fitPhoto(hoodiePhoto, pose, hoodie, {});
+    // The left of the picture is the wearer's right.
+    expect(distance(fit.sleeve(cuff, -1), pose.rightWrist)).toBeLessThan(45);
+    const seam = { x: shoulder.x + 0.03, y: shoulder.y - 0.05 };
+    expect(distance(fit.sleeve(seam, -1), fit.body(seam))).toBeLessThan(12);
+  }
+  // Both sides mirror each other.
+  const fit = fitPhoto(hoodiePhoto, standing(), hoodie, {});
+  const mirrored = { x: 2 * hoodiePhoto.center - cuff.x, y: cuff.y };
+  expect(fit.sleeve(cuff, -1).x + fit.sleeve(mirrored, 1).x).toBeCloseTo(
+    1000,
+    0,
+  );
+});
+
+test("odd poses never break the fabric", () => {
+  for (const pose of [
+    standing({ leftShoulder: { x: 500 }, rightShoulder: { x: 500 } }),
+    standing({ leftElbow: { x: 600, y: 250 }, leftWrist: { x: 600, y: 250 } }),
+    standing({ leftHip: hidden, rightHip: hidden, leftElbow: hidden }),
+  ]) {
+    for (const photo of [teePhoto, hoodiePhoto]) {
+      const fit = fitPhoto(photo, pose, tee, {});
+      for (const x of [0, 0.25, 0.5, 0.75, 1]) {
+        for (const y of [0, 0.3, 0.6, 1]) {
+          const places = [
+            fit.body({ x, y }),
+            fit.sleeve({ x, y }, 1),
+            fit.sleeve({ x, y }, -1),
+          ];
+          for (const place of places) {
+            expect(Number.isFinite(place.x) && Number.isFinite(place.y)).toBe(
+              true,
+            );
+          }
+        }
+      }
+    }
+  }
+});
+
+test("clothes get the light of the room", () => {
+  const room = (r: number, g: number, b: number) =>
+    lightFrom(new Uint8ClampedArray([r, g, b, 255, r, g, b, 255]));
+  const dark = room(20, 20, 20);
+  const bright = room(200, 200, 200);
+  expect(dark[0]).toBeLessThan(bright[0]);
+  expect(dark[0]).toBeGreaterThan(0.6);
+  const lamp = room(180, 130, 80);
+  expect(lamp[0]).toBeGreaterThan(lamp[2]);
+  expect(room(0, 0, 0).every(Number.isFinite)).toBe(true);
 });
