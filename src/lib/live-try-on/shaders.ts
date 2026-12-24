@@ -105,8 +105,8 @@ vec4 nearest(vec2 p, bool wantsSkin) {
       break;
     }
   }
-  // Between the legs of trousers it has to be a wide view.
-  return hits > (wantsSkin ? 0.5 : mix(5.5, 2.5, isTop)) ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
+  // A small gap at a bent elbow or between the legs is not enough.
+  return hits > (wantsSkin ? 0.5 : mix(5.5, 4.5, isTop)) ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
 }
 
 void main() {

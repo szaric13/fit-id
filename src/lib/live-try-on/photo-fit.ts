@@ -281,10 +281,13 @@ export function fitPhoto(
     // Legs are as wide as the seat that they come from.
     const thick = isTrousers
       ? scale * (side === 1 ? widthLeft : widthRight)(1)
-      : scale *
-        (0.96 + (room - 1) * 0.7) *
-        // Nor is a sleeve narrower than the arm inside it.
-        (seenArm && armHalf ? clamp((seenArm + 0.02) / armHalf, 1, 1.4) : 1);
+      : scale * (0.96 + (room - 1) * 0.7);
+    // Nor is a sleeve narrower than the arm inside it, which counts most at
+    // the upper arm. Further down, a bent elbow would look inflated.
+    const fuller =
+      seenArm && armHalf ? clamp((seenArm + 0.02) / armHalf, 1, 1.4) : 1;
+    const thickAt = (alongUpper: number) =>
+      thick * (1 + (fuller - 1) * (1 - 0.75 * smooth(0.45, 1, alongUpper)));
 
     /** The same place on the visitor's bone. */
     const place = (
@@ -292,9 +295,10 @@ export function fitPhoto(
       base: Point,
       way: Point,
       reach: number,
+      width: number,
     ): Point => ({
-      x: base.x + way.x * along * reach - way.y * away * thick,
-      y: base.y + way.y * along * reach + way.x * away * thick,
+      x: base.x + way.x * along * reach - way.y * away * width,
+      y: base.y + way.y * along * reach + way.x * away * width,
     });
     // A short sleeve reaches at least as far as the one underneath.
     const isShort = photo.sleeves === "short";
@@ -310,8 +314,8 @@ export function fitPhoto(
       if (first.along > 0) first.along *= longer;
       const second = onBone(point, middle, tip);
       const onLimb = between(
-        place(first, start, upper, upperReach),
-        place(second, bend, lower, lowerReach),
+        place(first, start, upper, upperReach, thickAt(first.along)),
+        place(second, bend, lower, lowerReach, thickAt(1)),
         isShort ? 0 : smooth(-0.22, 0.22, second.along),
       );
       return between(fitBody(point), onLimb, smooth(holds, turns, first.along));
