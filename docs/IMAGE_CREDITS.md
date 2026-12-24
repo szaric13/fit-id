@@ -10,7 +10,7 @@ Before adding a photograph, record it here. Do not use retailer images without p
 
 ## AI-generated pictures
 
-Made on 23 December 2026 with [Stable Diffusion XL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) and [SDXL-Lightning](https://huggingface.co/ByteDance/SDXL-Lightning), both under the CreativeML Open RAIL++-M licence, which allows commercial use. They show invented garments without a brand, and the person who wears them in the original does not exist. In the live mirror only the fabric is kept. The interface says that they are generated.
+Made on 23 and 24 December 2026 with [Stable Diffusion XL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) and [SDXL-Lightning](https://huggingface.co/ByteDance/SDXL-Lightning), both under the CreativeML Open RAIL++-M licence, which allows commercial use. They show invented garments without a brand, and the person who wears them in the original does not exist. In the live mirror only the fabric is kept. The interface says that they are generated.
 
 | File | Used in |
 |---|---|

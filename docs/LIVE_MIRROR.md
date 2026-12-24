@@ -13,9 +13,9 @@ Stranica `/app/try-on/live`. Korisnik stane pred kameru, a odeća prati njegovo 
 
 | Fajl u `src/lib/live-try-on` | Uloga |
 |---|---|
-| `pose.ts` | Tačke tela i umirivanje podrhtavanja |
+| `pose.ts` | Tačke tela, umirivanje podrhtavanja i koliko je osoba okrenuta |
 | `fit.ts` | Širina i dužina iz mera |
-| `garments.ts` | Slike odeće i zglobovi osobe koja je nosi |
+| `garments.ts` | Slike odeće spreda i otpozadi, i zglobovi osobe koja je nosi |
 | `shape.ts` | Oblik šest kategorija odeće |
 | `person-mask.ts` | AI maska: šta je kosa i lice, koža, odeća i pozadina |
 | `silhouette.ts` | Širina tela, okovratnik i dužina starih rukava, iz maske |
@@ -52,6 +52,16 @@ Slika u `public/garments` ima šest kvadrata u nijansama sive:
 - **Brzina:** svaka slika mora da stane u oko 33 ms, jer kamera daje 30 slika u sekundi. `pace.ts` meri koliko stvarno traje. Ako uređaj ne stiže, prvo se maska računa za svaku drugu sliku (između se pomera sa telom), pa se smanjuje rezolucija: 960, 720, 540 tačaka. Kvalitet se ne vraća nazad, jer slika koja menja oštrinu smeta više.
 - **Merenje na telefonu:** `/app/try-on/live?speed=1` ispod slike ispisuje broj slika u sekundi i trajanje svakog koraka.
 
+## Okretanje
+
+Kad se osoba okrene, okreće se i odeća, a otpozadi se vidi prava poleđina.
+
+1. **Ugao** se računa iz 3D zglobova koje model daje u metrima. Dubina iz same slike nije dobra: za 30° javlja 71°. Na dve 3D osobe okrenute za poznat ugao greška je najčešće bila do 12°, a najveća 28°.
+2. **Svaki komad ima dve slike**, `garmentPhotos` i `garmentBacks`. Od pola kruga se koristi druga. Levo i desno tada znače ono što vidi kamera (`asSeen`), pa za leđa važi isti kod kao za grudi.
+3. **Telo je odozgo elipsa.** Tkanina klizi oko nje (`spot` u `photo-fit.ts`), a sa druge ivice se pojavljuje suprotna strana. Obe strane dele istu širinu i porub, da se između njih ne vidi pukotina.
+4. **Ruke i noge:** bliža ide preko tela, dalja iza njega.
+5. Iz profila se širina meri po obrisu cele osobe, jer ruka zaklanja trup.
+
 ## Privatnost
 
 - **Slika sa kamere ne napušta uređaj** i nigde se ne čuva. Fotografiju korisnik sam čuva na svoj uređaj.
@@ -65,9 +75,11 @@ Slika u `public/garments` ima šest kvadrata u nijansama sive:
 - Prikaz je AI tkanina po kategoriji, boji i merama, a ne slika pravog komada. Nije dokaz pristajanja, i to piše na stranici.
 - Najbolje izgleda preko uske odeće. Dugačka stara majica viri ispod nove, a preko dugih rukava majica izgleda kao da je obučena preko njih.
 - Bez grafičkog ubrzanja radi sporo: na našoj mašini bez grafičke kartice 2–4 slike u sekundi. Na telefonu nije izmereno.
-- Okrenuto telo i brzi pokreti su slabiji od mirnog stajanja spreda.
-- Najbolje radi kada osoba stoji licem ka kameri. Za pantalone moraju da se vide noge.
+- Najtačnije je spreda i otpozadi. Tačno iz profila oblik je procena, pa kuk pantalona i duga stara odeća mogu da vire. Brzi pokreti su slabiji od mirnog stajanja.
+- Osobu sa kapuljačom na glavi model otpozadi može da zameni za prednju stranu, jer ne vidi kosu ni uši.
+- Za pantalone moraju da se vide noge.
 - Jedna osoba u kadru. Dugačka kosa ostaje iza odeće.
 - Prvo pokretanje preuzima oko 35 MB. Posle toga pregledač čuva fajlove.
 - Obuća nije podržana.
+- Okretanje je isprobano na 3D osobi kroz ceo krug i na slikama ljudi otpozadi, ali ne na snimku prave osobe koja se okreće.
 - Isprobano na fotografijama i snimku tri osobe u Chromium pregledaču. Vlasnik je potvrdio da radi i na njegovom telefonu (23. decembar 2026, model nije zabeležen). **Drugi telefoni i Safari još nisu isprobani.**
