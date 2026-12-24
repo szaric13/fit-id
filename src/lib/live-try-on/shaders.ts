@@ -169,7 +169,10 @@ void main() {
   float rest = old * max(max(byBody, bySleeve), byNeck) * (1.0 - (1.0 - closedNeck) * inOpening);
   float more = 0.0, neck = 0.0;
   // At the waist the old outline is the body itself, and the garment follows it.
-  bool atWaist = below > 0.35 && body.g > sleeve.g && inOpening < 0.5;
+  // The seat and the legs of trousers share that outline, so there a tie counts
+  // as the waist. Otherwise rounding would decide it for every pixel anew.
+  float tie = isTop > 0.5 ? 0.0 : 0.04;
+  bool atWaist = below > 0.35 && body.g > sleeve.g - tie && inOpening < 0.5;
   if (atWaist) more = rest * oldInside;
   else if (rest > 0.01 && covered < 0.99) {
     vec4 other = nearest(p, inOpening > 0.5);
