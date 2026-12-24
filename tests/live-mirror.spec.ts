@@ -37,13 +37,13 @@ test("the mirror runs on the device and sends nothing", async ({ page }) => {
   const picture = page.getByRole("img", { name: /Camera picture/ });
   await expect(picture).toBeVisible();
 
-  // A hoodie is shown as fabric, whose picture loads when it is needed.
-  expect(requests.join()).not.toContain("/garments/");
-  await page.getByLabel("Product").selectOption(await productId("hoodie-01"));
+  // The picture of a fabric loads when it is needed.
   await expect(page.getByText(/AI-generated picture/)).toBeVisible();
-  await expect.poll(() => requests.join()).toContain("/garments/hoodie-4.webp");
+  await expect.poll(() => requests.join()).toContain("/garments/shirt-1.webp");
+  expect(requests.join()).not.toContain("hoodie");
+  await page.getByLabel("Product").selectOption(await productId("hoodie-01"));
+  await expect.poll(() => requests.join()).toContain("/garments/hoodie-5.webp");
   await page.getByLabel("Product").selectOption(await productId("shirt-01"));
-  await expect(page.getByText(/This is a drawing/)).toBeVisible();
 
   await page.getByRole("radio", { name: "Blue" }).check();
   await page.getByRole("radio", { name: "L", exact: true }).check();

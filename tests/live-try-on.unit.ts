@@ -12,10 +12,13 @@ import {
   type PersonMask,
 } from "../src/lib/live-try-on/person-mask";
 import {
+  garmentPhotos,
+  type GarmentPhoto,
+} from "../src/lib/live-try-on/garments";
+import {
   armParts,
   careAround,
   fitPhoto,
-  garmentPhotos,
   photoFor,
   upperLegs,
 } from "../src/lib/live-try-on/photo-fit";
@@ -179,6 +182,9 @@ test("a long garment does not hang below a seated person", () => {
   const bottom = (pose: Pose) =>
     box(partsOf(garmentShape(pose, coat, {}))).bottom;
   expect(bottom(seated)).toBeLessThan(bottom(standing()) - 100);
+  expect(garmentShape(seated, { category: "trousers", cut: null }, {})).toEqual(
+    { visible: false, missing: "standing" },
+  );
 });
 
 test("raised arms, a turned body and odd input never break the drawing", () => {
@@ -250,28 +256,26 @@ test("color words of a source become screen colors", () => {
 const { tee: teePhoto, hoodie: hoodiePhoto } = garmentPhotos;
 const hoodie = { category: "knitwear", cut: "relaxed" } as const;
 
-test("only T-shirts and hoodies are shown as fabric", () => {
+test("every kind of garment has a picture", () => {
   expect(photoFor("tshirts", "Heavyweight T-Shirt")).toBe("tee");
   expect(photoFor("knitwear", "Heavyweight Hoodie")).toBe("hoodie");
-  expect(photoFor("knitwear", "Chunky Roll-Neck Jumper")).toBeNull();
-  expect(photoFor("outerwear", "Hooded Parka")).toBeNull();
+  expect(photoFor("knitwear", "Chunky Roll-Neck Jumper")).toBe("sweater");
+  expect(photoFor("outerwear", "Hooded Parka")).toBe("coat");
+  expect(photoFor("shirts", "Oxford Shirt")).toBe("shirt");
+  expect(photoFor("dresses", "Midi Dress")).toBe("dress");
+  expect(photoFor("trousers", "Chinos")).toBe("trousers");
 });
 
 test("the fabric moves from joint to joint and grows with the size", () => {
   const body = { chest: 94, shoulder_width: 44 };
-  const { joints, hemY, center } = {
-    ...teePhoto,
-    center:
-      (teePhoto.joints.leftShoulder.x + teePhoto.joints.rightShoulder.x) / 2,
-  };
+  const { shoulders, hemY } = teePhoto;
+  const center = (shoulders.left.x + shoulders.right.x) / 2;
   const pose = standing();
   const fit = fitPhoto(teePhoto, pose, tee, {});
-  expect(
-    distance(fit.body(joints.leftShoulder), pose.leftShoulder),
-  ).toBeLessThan(8);
-  expect(
-    distance(fit.body(joints.rightShoulder), pose.rightShoulder),
-  ).toBeLessThan(8);
+  expect(distance(fit.body(shoulders.left), pose.leftShoulder)).toBeLessThan(8);
+  expect(distance(fit.body(shoulders.right), pose.rightShoulder)).toBeLessThan(
+    8,
+  );
 
   const hem = (chest: number, length: number) => {
     const sized = fitPhoto(teePhoto, pose, { ...tee, chest, length }, body);
@@ -285,7 +289,8 @@ test("the fabric moves from joint to joint and grows with the size", () => {
 });
 
 test("sleeves follow the arms and stay attached to the shoulders", () => {
-  const { rightShoulder, rightWrist, leftWrist } = hoodiePhoto.joints;
+  const [rightShoulder, , rightWrist] = hoodiePhoto.limbs.right;
+  const leftWrist = hoodiePhoto.limbs.left[2];
   const poses = [
     standing(),
     standing({
@@ -308,7 +313,11 @@ test("sleeves follow the arms and stay attached to the shoulders", () => {
 });
 
 /** A mask with a person in a T-shirt: neck, body of a given width, arms. */
-function maskOf(pose: Pose, half: number, sleeveEnd = 0.6): PersonMask {
+function maskOf(
+  pose: Pose,
+  half: number,
+  { sleeveEnd = 0.6, hem = 580 } = {},
+): PersonMask {
   const crop = cropAround(pose, { width: 1000, height: 1000 });
   const pixels = new Uint8Array(MASK_SIZE * MASK_SIZE * 4);
   for (let row = 0; row < MASK_SIZE; row += 1) {
@@ -332,7 +341,19 @@ function maskOf(pose: Pose, half: number, sleeveEnd = 0.6): PersonMask {
       pixels[index + 3] = 255;
     }
   }
-  return { crop, pixels, light: new Uint8Array(LIGHT_SIZE * LIGHT_SIZE) };
+  const colors = new Uint8ClampedArray(pixels.length);
+  for (let i = 0; i < MASK_SIZE * MASK_SIZE; i += 1) {
+    const y =
+      crop.y + ((Math.floor(i / MASK_SIZE) + 0.5) / MASK_SIZE) * crop.side;
+    // A light top over dark trousers.
+    colors.fill(y < hem ? 200 : 40, i * 4, i * 4 + 3);
+  }
+  return {
+    crop,
+    pixels,
+    colors,
+    light: new Uint8Array(LIGHT_SIZE * LIGHT_SIZE),
+  };
 }
 
 test("the mask gives the outline, the collar and the old sleeves", () => {
@@ -348,6 +369,13 @@ test("the mask gives the outline, the collar and the old sleeves", () => {
   expect(shoulders[0]).toBeCloseTo(0.1, 1);
   expect(sleeves[0]).toBeCloseTo(0.6, 1);
 
+  // The hem of the old top, and stripes that are not one.
+  const hemOf = (hem: number) =>
+    readSilhouette(maskOf(pose, 88, { hem }), pose).hem;
+  expect(hemOf(580)).toBeCloseTo(1.1, 1);
+  expect(hemOf(490)).toBeCloseTo(0.8, 1);
+  expect(hemOf(1000)).toBeNull();
+
   // The garment rests on the shoulders, also when they are higher.
   const seen = readSilhouette(maskOf(pose, 88), pose);
   const onShoulder = (height: number) =>
@@ -359,6 +387,15 @@ test("the mask gives the outline, the collar and the old sleeves", () => {
       { ...seen, shoulders: [height, height] },
     ).body({ x: 0.71, y: 0.06 }).y;
   expect(onShoulder(0.26)).toBeLessThan(onShoulder(0.18) - 10);
+
+  // A sleeve is never narrower than the arm inside it.
+  const sleeveEdge = (arm: number) =>
+    fitPhoto(teePhoto, pose, tee, {}, { ...seen, arms: [arm, arm] }).sleeve(
+      { x: 0.9, y: 0.4 },
+      1,
+    ).x;
+  expect(seen.arms[0]).toBeCloseTo(0.1, 1);
+  expect(sleeveEdge(0.24)).toBeGreaterThan(sleeveEdge(0.1) + 5);
 
   // A wider body gets a wider garment, on both sides.
   const side = { x: 0.75, y: 0.6 };
@@ -378,7 +415,9 @@ test("an outline changes slowly and survives missing parts", () => {
     halves: { left: [0.4, 0.4, null], right: [0.4, null, 0.5] },
     shoulders: [0.18, null] as [number | null, number | null],
     collar: null,
+    hem: null,
     neck: [0.2, null] as [number | null, number | null],
+    arms: [0.1, null] as [number | null, number | null],
     sleeves: [null, 0.6] as [number | null, number | null],
   };
   expect(smoothSilhouette(null, seen)).toBe(seen);
@@ -386,7 +425,9 @@ test("an outline changes slowly and survives missing parts", () => {
     halves: { left: [0.8, null, 0.5], right: [null, 0.4, 0.5] },
     shoulders: [null, 0.2],
     collar: -0.1,
+    hem: 1.1,
     neck: [null, 0.2],
+    arms: [null, 0.1],
     sleeves: [0.5, null],
   });
   expect(next.halves.left[0]).toBeGreaterThan(0.4);
@@ -429,23 +470,69 @@ test("light on old clothes is kept, but not beyond its limits", () => {
 });
 
 test("trousers and long sleeves underneath are left alone", () => {
-  const { leftShoulder, leftElbow, leftWrist } = teePhoto.joints;
+  const [shoulder, elbow, wrist] = teePhoto.limbs.left;
   expect(careAround(teePhoto, { x: 0.5, y: 0.5 })).toBe(1);
   expect(careAround(teePhoto, { x: 0.5, y: teePhoto.hemY })).toBe(0);
-  expect(careAround(teePhoto, leftShoulder, 1)).toBe(1);
-  expect(careAround(teePhoto, leftElbow, 1)).toBe(0);
-  expect(careAround(teePhoto, leftWrist, 1)).toBe(0);
-  expect(upperLegs(standing())).toHaveLength(2);
-  expect(upperLegs(standing({ leftHip: hidden }))).toHaveLength(0);
+  expect(careAround(teePhoto, shoulder, 1)).toBe(1);
+  expect(careAround(teePhoto, elbow, 1)).toBe(0);
+  expect(careAround(teePhoto, wrist, 1)).toBe(0);
 
   const pose = standing();
+  expect(upperLegs(teePhoto, pose)).toHaveLength(2);
+  expect(upperLegs(teePhoto, standing({ leftHip: hidden }))).toHaveLength(0);
+  // A coat covers trousers, but not on the lap of someone who sits.
+  const lap = standing({
+    leftKnee: { x: 600, y: 600 },
+    rightKnee: { x: 400, y: 600 },
+  });
+  expect(upperLegs(garmentPhotos.coat, pose)).toHaveLength(0);
+  expect(upperLegs(garmentPhotos.coat, lap)).toHaveLength(2);
+
   const short = readSilhouette(maskOf(pose, 88), pose);
   const long = { ...short, sleeves: [null, null] as [null, null] };
-  const sleeves = (seen: typeof short) =>
-    armParts(teePhoto, pose, seen).map(({ sleeve }) => sleeve);
-  expect(Math.max(...sleeves(short))).toBe(0);
+  const sleeves = (photo: GarmentPhoto, seen: typeof short) =>
+    armParts(photo, pose, seen).filter(({ sleeve }) => sleeve > 0);
+  expect(sleeves(teePhoto, short)).toHaveLength(0);
   // Both parts of both arms, but not the hands.
-  expect(sleeves(long).filter((sleeve) => sleeve > 0)).toHaveLength(4);
+  expect(sleeves(teePhoto, long)).toHaveLength(4);
+  expect(sleeves(hoodiePhoto, long)).toHaveLength(0);
+  // A dress without sleeves shows those of the top under it.
+  expect(sleeves(garmentPhotos.dress, short)).toHaveLength(2);
+});
+
+test("trousers follow the legs and begin under the old top", () => {
+  const { trousers } = garmentPhotos;
+  const garment = { category: "trousers", cut: "regular" } as const;
+  const pose = standing({
+    leftKnee: { x: 640, y: 740 },
+    leftAnkle: { x: 700, y: 920 },
+  });
+  const [, knee, ankle] = trousers.limbs.left;
+  const fit = fitPhoto(trousers, pose, garment, {});
+  expect(distance(fit.sleeve(knee, 1), pose.leftKnee)).toBeLessThan(20);
+  expect(distance(fit.sleeve(ankle, 1), pose.leftAnkle)).toBeLessThan(20);
+  expect(fit.topEnds).toBeNull();
+
+  const waist = (hem: number) => {
+    const seen = readSilhouette(maskOf(pose, 88, { hem }), pose);
+    const { body, topEnds } = fitPhoto(trousers, pose, garment, {}, seen);
+    return { y: body({ x: 0.5, y: trousers.topY }).y, topEnds: topEnds! };
+  };
+  expect(waist(480).y).toBeLessThan(480);
+  expect(waist(580).y).toBeLessThan(580);
+  expect(waist(580).topEnds).toBeGreaterThan(waist(480).topEnds);
+});
+
+test("a top covers one that is a little longer", () => {
+  const pose = standing();
+  const seen = readSilhouette(maskOf(pose, 88), pose);
+  const hem = (oldHem: number | null) =>
+    fitPhoto(teePhoto, pose, tee, {}, { ...seen, hem: oldHem }).body({
+      x: 0.5,
+      y: teePhoto.hemY,
+    }).y;
+  expect(hem(1.2)).toBeGreaterThan(hem(null) + 20);
+  expect(hem(0.8)).toBe(hem(null));
 });
 
 test("odd poses never break the fabric", () => {
@@ -455,7 +542,7 @@ test("odd poses never break the fabric", () => {
     standing({ leftHip: hidden, rightHip: hidden, leftElbow: hidden }),
   ]) {
     const seen = readSilhouette(maskOf(standing(), 88), pose);
-    for (const photo of [teePhoto, hoodiePhoto]) {
+    for (const photo of Object.values(garmentPhotos) as GarmentPhoto[]) {
       const fit = fitPhoto(photo, pose, tee, {}, seen);
       const places = [0, 0.25, 0.5, 0.75, 1].flatMap((x) =>
         [0, 0.3, 0.6, 1].flatMap((y) => [
