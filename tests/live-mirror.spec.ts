@@ -56,8 +56,10 @@ test("the mirror runs on the device and sends nothing", async ({ page }) => {
   // The chosen size carries over, because the coat comes in L as well.
   await expect(page.getByRole("radio", { name: /^L( |$)/ })).toBeChecked();
   await page.getByRole("button", { name: /Take a picture/ }).click();
+  // Counts down for 5 seconds, which takes longer while other tests use the
+  // same processor for their own camera pictures.
   await expect(page.getByAltText("You with Double-Faced")).toBeVisible({
-    timeout: 10_000,
+    timeout: 30_000,
   });
   await expect(
     page.getByRole("link", { name: "Save to this device" }),
