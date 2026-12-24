@@ -4,6 +4,8 @@ import { readFrame } from "@/lib/live-try-on/shape";
 
 /** The model looks at small squares, so it gets only the part with a person. */
 export const MASK_SIZE = 256;
+/** Colors are compared on a smaller copy, which is quick to read. */
+export const COLOR_SIZE = 64;
 /** Light is compared in this many fields per side. */
 export const LIGHT_SIZE = 24;
 
@@ -14,18 +16,11 @@ export type PersonMask = {
   crop: Crop;
   /** Per pixel: hair and face, other skin, clothes, and the whole person. */
   pixels: Uint8Array;
-  /** The same square of the camera picture. */
-  colors: Uint8ClampedArray;
+  /** The same square in few pixels, or null when it was not read again. */
+  colors: Uint8ClampedArray | null;
   /** Where the clothes are lighter or darker than on average, 128 is equal. */
   light: Uint8Array;
 };
-
-/** Order of the classes in the selfie multiclass model. */
-const HAIR = 1;
-const BODY_SKIN = 2;
-const FACE_SKIN = 3;
-const CLOTHES = 4;
-const OTHERS = 5;
 
 /** The square around head, upper body and hands. */
 export function cropAround(
@@ -101,25 +96,34 @@ export function followBody(crop: Crop, from: Place, to: Place): Crop {
  */
 export function lightOnClothes(
   colors: Uint8ClampedArray,
-  clothes: (pixel: number) => boolean,
+  pixels: Uint8Array,
 ): Uint8Array {
   const count = LIGHT_SIZE * LIGHT_SIZE;
   const sums = new Float32Array(count);
   const amounts = new Float32Array(count);
+  const step = MASK_SIZE / COLOR_SIZE;
   let total = 0;
   let amount = 0;
-  for (let pixel = 0; pixel < MASK_SIZE * MASK_SIZE; pixel += 1) {
-    if (!clothes(pixel)) continue;
-    const [r, g, b] = [0, 1, 2].map((c) => colors[pixel * 4 + c]);
-    const value = 0.299 * r + 0.587 * g + 0.114 * b;
-    const column = Math.floor(((pixel % MASK_SIZE) * LIGHT_SIZE) / MASK_SIZE);
-    const row = Math.floor(
-      (Math.floor(pixel / MASK_SIZE) * LIGHT_SIZE) / MASK_SIZE,
-    );
-    sums[row * LIGHT_SIZE + column] += value;
-    amounts[row * LIGHT_SIZE + column] += 1;
-    total += value;
-    amount += 1;
+  for (let y = 0; y < COLOR_SIZE; y += 1) {
+    const row = Math.floor((y * LIGHT_SIZE) / COLOR_SIZE);
+    for (let x = 0; x < COLOR_SIZE; x += 1) {
+      const maskIndex =
+        (Math.floor((y + 0.5) * step) * MASK_SIZE +
+          Math.floor((x + 0.5) * step)) *
+        4;
+      if (pixels[maskIndex + 2] <= 150) continue;
+      const index = (y * COLOR_SIZE + x) * 4;
+      const value =
+        0.299 * colors[index] +
+        0.587 * colors[index + 1] +
+        0.114 * colors[index + 2];
+      const field =
+        row * LIGHT_SIZE + Math.floor((x * LIGHT_SIZE) / COLOR_SIZE);
+      sums[field] += value;
+      amounts[field] += 1;
+      total += value;
+      amount += 1;
+    }
   }
   const light = new Uint8Array(count).fill(128);
   if (amount === 0) return light;
@@ -137,7 +141,7 @@ export function lightOnClothes(
           weight += amounts[y * LIGHT_SIZE + x];
         }
       }
-      if (weight < 40) continue;
+      if (weight < 4) continue;
       const ratio = (sum / weight + 45) / average;
       light[row * LIGHT_SIZE + column] =
         128 * Math.min(Math.max(ratio, 0.7), 1.3);
@@ -156,15 +160,24 @@ export type MaskReader = {
   close(): void;
 };
 
+/** Light and colors change slowly, so they are read a few times per second. */
+const COLORS_EVERY = 400;
+
 export function createMaskReader(segmenter: ImageSegmenter): MaskReader {
   const small = document.createElement("canvas");
   small.width = MASK_SIZE;
   small.height = MASK_SIZE;
-  const context = small.getContext("2d", { willReadFrequently: true })!;
+  const context = small.getContext("2d")!;
+  // Kept apart, because a canvas that is read often is slow to draw on.
+  const tiny = document.createElement("canvas");
+  tiny.width = COLOR_SIZE;
+  tiny.height = COLOR_SIZE;
+  const tinyContext = tiny.getContext("2d", { willReadFrequently: true })!;
+  let light = new Uint8Array(LIGHT_SIZE * LIGHT_SIZE).fill(128);
+  let nextColors = 0;
 
   return {
     read(picture, crop, { width, height }) {
-      const pixels = new Uint8Array(MASK_SIZE * MASK_SIZE * 4);
       const { x, y, side } = crop;
       const scale = MASK_SIZE / side;
       context.fillStyle = "#777";
@@ -176,19 +189,30 @@ export function createMaskReader(segmenter: ImageSegmenter): MaskReader {
         width * scale,
         height * scale,
       );
-      const result = segmenter.segmentForVideo(small, performance.now());
-      const classes = result.confidenceMasks!.map((mask) =>
-        mask.getAsFloat32Array(),
-      );
+      const now = performance.now();
+      const result = segmenter.segmentForVideo(small, now);
+      const [, hair, skin, face, clothes, others] = result.confidenceMasks!.map(
+        // The background is what the others leave over.
+        (mask, i) => (i === 0 ? null : mask.getAsFloat32Array()),
+      ) as [null, ...Float32Array[]];
       result.close();
+      const pixels = new Uint8Array(MASK_SIZE * MASK_SIZE * 4);
       for (let i = 0; i < MASK_SIZE * MASK_SIZE; i += 1) {
-        pixels[i * 4] = (classes[HAIR][i] + classes[FACE_SKIN][i]) * 255;
-        pixels[i * 4 + 1] = (classes[BODY_SKIN][i] + classes[OTHERS][i]) * 255;
-        pixels[i * 4 + 2] = classes[CLOTHES][i] * 255;
-        pixels[i * 4 + 3] = (1 - classes[0][i]) * 255;
+        const head = hair[i] + face[i];
+        const bare = skin[i] + others[i];
+        pixels[i * 4] = head * 255;
+        pixels[i * 4 + 1] = bare * 255;
+        pixels[i * 4 + 2] = clothes[i] * 255;
+        pixels[i * 4 + 3] = Math.min(head + bare + clothes[i], 1) * 255;
       }
-      const colors = context.getImageData(0, 0, MASK_SIZE, MASK_SIZE).data;
-      const light = lightOnClothes(colors, (i) => pixels[i * 4 + 2] > 150);
+
+      let colors: Uint8ClampedArray | null = null;
+      if (now >= nextColors) {
+        nextColors = now + COLORS_EVERY;
+        tinyContext.drawImage(small, 0, 0, COLOR_SIZE, COLOR_SIZE);
+        colors = tinyContext.getImageData(0, 0, COLOR_SIZE, COLOR_SIZE).data;
+        light = lightOnClothes(colors, pixels) as typeof light;
+      }
       return { crop, pixels, colors, light };
     },
     close: () => segmenter.close(),

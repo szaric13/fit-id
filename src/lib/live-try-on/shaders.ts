@@ -112,6 +112,12 @@ vec4 nearest(vec2 p, bool wantsSkin) {
 void main() {
   vec2 p = uv * size;
   vec3 seen = texture(camera, uv).rgb;
+  // Most of the picture is far from the person and stays as it is.
+  vec2 m = inCrop(p);
+  if (any(lessThan(m, vec2(0.0))) || any(greaterThan(m, vec2(1.0)))) {
+    result = vec4(seen, 1.0);
+    return;
+  }
   vec4 who = personAt(p);
   float face = smoothstep(0.35, 0.65, who.r);
   float skin = smoothstep(0.35, 0.65, who.g);
@@ -178,6 +184,7 @@ void main() {
 
   // Soft shadows of sleeves, chin and hands, and of the hem on the trousers.
   float underSleeve = 0.0, underChin = 0.0, underHand = 0.0, underHem = 0.0;
+  if (max(max(covered, anyone), max(more, rest)) > 0.01) {
   for (int i = 0; i < 8; i++) {
     float angle = float(i) * 0.7854;
     vec2 way = vec2(cos(angle), sin(angle)) * unit;
@@ -190,8 +197,8 @@ void main() {
     underChin += smoothstep(0.35, 0.65, personAt(p - down * unit * 0.055 * step_).r) / 4.0;
     underHem += solid(texture(bodyPart, (p - down * unit * 0.022 * step_) / size).g) / 4.0;
   }
+  }
 
-  vec2 m = inCrop(p);
   float room = mix(1.0, texture(clothesLight, clamp(m, 0.0, 1.0)).r * 1.992, 0.7);
   float shade = room * (1.0 - 0.32 * underChin) * (1.0 - 0.3 * underHand * armShade);
 

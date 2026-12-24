@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Live mirror" };
 export default async function LiveMirrorPage({
   searchParams,
 }: PageProps<"/app/try-on/live">) {
-  const { product: productId } = await searchParams;
+  const { product: productId, speed } = await searchParams;
   const chosen = productId ? await getProduct(String(productId)) : null;
   const [products, body] = await Promise.all([
     getLiveProducts((chosen?.market as Market | undefined) ?? LIVE_MARKET),
@@ -41,6 +41,7 @@ export default async function LiveMirrorPage({
           products={products}
           initialProductId={chosen?.id}
           body={body}
+          showsSpeed={speed !== undefined}
         />
       ) : (
         <EmptyState

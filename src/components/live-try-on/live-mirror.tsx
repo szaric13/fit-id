@@ -27,6 +27,7 @@ import {
   createPhotoLayer,
   type PhotoLayer,
 } from "@/lib/live-try-on/photo-layer";
+import { createPace } from "@/lib/live-try-on/pace";
 import { readPose, smoothPose, type Pose } from "@/lib/live-try-on/pose";
 import {
   loadPersonReader,
@@ -53,8 +54,8 @@ type Hint = keyof typeof hints;
 /** Frames in a row before a hint appears, so that it does not flicker. */
 const HINT_AFTER = 12;
 const TIMER_SECONDS = 5;
-/** Longest side of the picture. More would only slow phones down. */
-const MAX_SIDE = 960;
+/** A device that needs longer than this many milliseconds gets breaks. */
+const NEEDS_BREAKS = 45;
 /** A mask that takes longer than this many milliseconds is used repeatedly. */
 const SLOW_MASK = 90;
 
@@ -62,12 +63,15 @@ type LiveMirrorProps = {
   products: LiveProduct[];
   initialProductId?: string;
   body: LiveBody;
+  /** Shows how fast the mirror runs, to find out why it is slow somewhere. */
+  showsSpeed?: boolean;
 };
 
 export function LiveMirror({
   products,
   initialProductId,
   body,
+  showsSpeed = false,
 }: LiveMirrorProps) {
   const { videoRef, isOn, facing, canSwitch, start, stop } = useCamera();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -97,6 +101,7 @@ export function LiveMirror({
   const [fabricLoading, setFabricLoading] = useState(false);
   /** Without the graphics that fabric needs, clothes are drawn. */
   const [onlyDrawn, setOnlyDrawn] = useState(false);
+  const [speed, setSpeed] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [hint, setHint] = useState<Hint | null>(null);
   const [countdown, setCountdown] = useState(0);
@@ -170,17 +175,21 @@ export function LiveMirror({
       until: number;
     } | null = null;
     const readLight = createLightReader();
+    const pace = createPace();
+    let sinceMask = 0;
+    const took = { body: 0, person: 0, shown: 0, since: performance.now() };
     let exact: Pose | null = null;
     let pose: Pose | null = null;
     let waiting: Hint | null = null;
     let waited = 0;
+    let lastShows = "";
 
     const draw = () => {
       frame = requestAnimationFrame(draw);
       if (!video.videoWidth || video.currentTime === lastTime) return;
       lastTime = video.currentTime;
       const shrink = Math.min(
-        MAX_SIDE / Math.max(video.videoWidth, video.videoHeight),
+        pace.now.side / Math.max(video.videoWidth, video.videoHeight),
         1,
       );
       const width = Math.round(video.videoWidth * shrink);
@@ -188,6 +197,10 @@ export function LiveMirror({
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
+        // Positions were measured in the old size.
+        pose = null;
+        crop = null;
+        known = null;
       }
       const reader = readerRef.current;
       if (!reader) {
@@ -197,9 +210,12 @@ export function LiveMirror({
 
       // On a slow device the page gets as much time as the pose model.
       const looks = performance.now() >= restUntil;
+      let began = 0;
       if (looks) {
-        const { landmarks, took } = reader.read(video);
-        restUntil = performance.now() + took;
+        began = performance.now();
+        const { landmarks, took: time } = reader.read(video);
+        took.body = time;
+        restUntil = time > NEEDS_BREAKS ? performance.now() + time : 0;
         exact = landmarks ? readPose(landmarks, width, height) : null;
         pose = exact && smoothPose(pose, exact);
         if (!exact) known = null;
@@ -219,8 +235,12 @@ export function LiveMirror({
       const isLoading =
         state !== "failed" &&
         (state === "loading" || !person || person === "loading");
-      setFabricLoading(isLoading);
-      setOnlyDrawn(state === "failed");
+      const shows = `${isLoading} ${state === "failed"}`;
+      if (shows !== lastShows) {
+        lastShows = shows;
+        setFabricLoading(isLoading);
+        setOnlyDrawn(state === "failed");
+      }
       if (isLoading) {
         drawFrame(context, video, size, null);
       } else if (
@@ -241,14 +261,20 @@ export function LiveMirror({
         const { top: chest, width: unit, down } = readFrame(pose);
         // Not the calmed pose, which stays behind a little.
         const place = readFrame(exact);
-        if (!known || started >= known.until) {
+        sinceMask += 1;
+        if (
+          !known ||
+          (sinceMask >= pace.now.maskEvery && started >= known.until)
+        ) {
+          sinceMask = 0;
           crop = steadyCrop(
             crop,
             cropAround(pose, size, photo.hemDepth > 1.25),
           );
-          const { mask, took } = person.read(video, crop, size);
+          const { mask, took: time } = person.read(video, crop, size);
+          took.person = time;
           silhouette = smoothSilhouette(silhouette, readSilhouette(mask, pose));
-          const pause = took > SLOW_MASK ? took * 1.5 : 0;
+          const pause = time > SLOW_MASK ? time * 1.5 : 0;
           known = { mask, place, until: performance.now() + pause };
         }
         const mask = {
@@ -269,6 +295,20 @@ export function LiveMirror({
           light: readLight(video, started),
         });
         context.drawImage(worn, 0, 0);
+
+        const now = performance.now();
+        pace.note(now - began);
+        took.shown += 1;
+        if (showsSpeed && now - took.since > 1000) {
+          const perSecond = (took.shown * 1000) / (now - took.since);
+          setSpeed(
+            `${perSecond.toFixed(0)} pictures per second, ${pace.average.toFixed(0)} ms each ` +
+              `(body ${took.body.toFixed(0)}, person ${took.person.toFixed(0)}), ` +
+              `${width} × ${height}, mask 1:${pace.now.maskEvery}`,
+          );
+          took.shown = 0;
+          took.since = now;
+        }
       } else {
         drawFrame(
           context,
@@ -286,11 +326,13 @@ export function LiveMirror({
         : "person";
       waited = needs === waiting ? waited + 1 : 0;
       waiting = needs;
-      if (needs === null || waited === HINT_AFTER) setHint(needs);
+      if (needs === null ? waited === 0 : waited === HINT_AFTER) {
+        setHint(needs);
+      }
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [isOn, videoRef]);
+  }, [isOn, videoRef, showsSpeed]);
 
   // The models hold memory outside of React until they are closed.
   useEffect(() => {
@@ -391,6 +433,9 @@ export function LiveMirror({
                 ? hints[hint]
                 : null)}
         </p>
+        {isOn && speed ? (
+          <p className="mb-4 text-sm text-muted-foreground">{speed}</p>
+        ) : null}
         {isOn ? (
           <div className="mt-2 flex flex-wrap gap-3">
             <Button

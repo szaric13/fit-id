@@ -1,5 +1,9 @@
 import type { Point, Pose } from "@/lib/live-try-on/pose";
-import { MASK_SIZE, type PersonMask } from "@/lib/live-try-on/person-mask";
+import {
+  COLOR_SIZE,
+  MASK_SIZE,
+  type PersonMask,
+} from "@/lib/live-try-on/person-mask";
 import {
   isVisible,
   readArm,
@@ -195,7 +199,7 @@ const HEM_CONTRAST = 42;
  * above and below differ the most. Wide bands keep stripes from being found.
  */
 function findHem({ crop, pixels, colors }: PersonMask, pose: Pose) {
-  if (!isVisible(pose.leftHip, pose.rightHip)) return null;
+  if (!colors || !isVisible(pose.leftHip, pose.rightHip)) return null;
   const { at, width, torso } = readFrame(pose);
   const step = 0.02;
   const band = 6;
@@ -212,7 +216,13 @@ function findHem({ crop, pixels, colors }: PersonMask, pose: Pose) {
       }
       const index = (row * MASK_SIZE + column) * 4;
       if (pixels[index + CLOTHES] < 160) continue;
-      sum.forEach((_, i) => (sum[i] += colors[index + i]));
+      const colorIndex =
+        (Math.floor((row * COLOR_SIZE) / MASK_SIZE) * COLOR_SIZE +
+          Math.floor((column * COLOR_SIZE) / MASK_SIZE)) *
+        4;
+      sum[0] += colors[colorIndex];
+      sum[1] += colors[colorIndex + 1];
+      sum[2] += colors[colorIndex + 2];
       count += 1;
     }
     rows.push(count >= 5 ? sum.map((value) => value / count) : null);
