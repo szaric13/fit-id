@@ -151,7 +151,7 @@ export default async function ProductPage({
         <h2 className="sr-only">Source</h2>
         <p>
           {brand.is_demo
-            ? "Demo data invented by FIT ID. This product cannot be bought."
+            ? "Demo data invented by FIT ID, with AI-generated pictures. This product cannot be bought."
             : `Supplied by ${brand.name}.`}{" "}
           Market: {market.label}.{" "}
           {product.source_updated_at
