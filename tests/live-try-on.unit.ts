@@ -3,6 +3,7 @@ import { colorFor } from "../src/lib/live-try-on/colors";
 import { drawnLength, drawnWidth } from "../src/lib/live-try-on/fit";
 import { lightFrom } from "../src/lib/live-try-on/light";
 import {
+  COLOR_SIZE,
   cropAround,
   followBody,
   LIGHT_SIZE,
@@ -11,6 +12,7 @@ import {
   steadyCrop,
   type PersonMask,
 } from "../src/lib/live-try-on/person-mask";
+import { createPace, levels } from "../src/lib/live-try-on/pace";
 import {
   garmentPhotos,
   type GarmentPhoto,
@@ -264,6 +266,9 @@ test("every kind of garment has a picture", () => {
   expect(photoFor("shirts", "Oxford Shirt")).toBe("shirt");
   expect(photoFor("dresses", "Midi Dress")).toBe("dress");
   expect(photoFor("trousers", "Chinos")).toBe("trousers");
+  expect(photoFor("trousers", "Pleated Wide-Leg Trousers")).toBe(
+    "wideTrousers",
+  );
 });
 
 test("the fabric moves from joint to joint and grows with the size", () => {
@@ -341,10 +346,10 @@ function maskOf(
       pixels[index + 3] = 255;
     }
   }
-  const colors = new Uint8ClampedArray(pixels.length);
-  for (let i = 0; i < MASK_SIZE * MASK_SIZE; i += 1) {
+  const colors = new Uint8ClampedArray(COLOR_SIZE * COLOR_SIZE * 4);
+  for (let i = 0; i < COLOR_SIZE * COLOR_SIZE; i += 1) {
     const y =
-      crop.y + ((Math.floor(i / MASK_SIZE) + 0.5) / MASK_SIZE) * crop.side;
+      crop.y + ((Math.floor(i / COLOR_SIZE) + 0.5) / COLOR_SIZE) * crop.side;
     // A light top over dark trousers.
     colors.fill(y < hem ? 200 : 40, i * 4, i * 4 + 3);
   }
@@ -457,16 +462,35 @@ test("an older mask moves and grows with the body", () => {
 });
 
 test("light on old clothes is kept, but not beyond its limits", () => {
-  const colors = new Uint8ClampedArray(MASK_SIZE * MASK_SIZE * 4);
-  for (let i = 0; i < MASK_SIZE * MASK_SIZE; i += 1) {
-    colors.fill(i % MASK_SIZE < MASK_SIZE / 2 ? 230 : 40, i * 4, i * 4 + 3);
+  const colors = new Uint8ClampedArray(COLOR_SIZE * COLOR_SIZE * 4);
+  for (let i = 0; i < COLOR_SIZE * COLOR_SIZE; i += 1) {
+    colors.fill(i % COLOR_SIZE < COLOR_SIZE / 2 ? 230 : 40, i * 4, i * 4 + 3);
   }
   const row = (LIGHT_SIZE * LIGHT_SIZE) / 2;
-  const light = lightOnClothes(colors, () => true);
+  const clothes = new Uint8Array(MASK_SIZE * MASK_SIZE * 4).fill(255);
+  const light = lightOnClothes(colors, clothes);
   expect(light[row + 2]).toBeGreaterThan(140);
   expect(light[row + LIGHT_SIZE - 3]).toBeLessThan(110);
   expect(light[row + LIGHT_SIZE - 3]).toBeGreaterThanOrEqual(89);
-  expect([...new Set(lightOnClothes(colors, () => false))]).toEqual([128]);
+  const nobody = new Uint8Array(clothes.length);
+  expect([...new Set(lightOnClothes(colors, nobody))]).toEqual([128]);
+});
+
+test("the mirror gets lighter on a device that cannot follow", () => {
+  const run = (milliseconds: number, pictures: number) => {
+    const pace = createPace();
+    for (let i = 0; i < pictures; i += 1) pace.note(milliseconds);
+    return pace;
+  };
+  expect(run(20, 500).now).toBe(levels[0]);
+  expect(run(35, 21).now).toBe(levels[1]);
+  expect(run(80, 500).now).toBe(levels[levels.length - 1]);
+  expect(run(80, 500).average).toBeCloseTo(80);
+
+  // Single hiccups do not count.
+  const pace = createPace();
+  for (let i = 0; i < 300; i += 1) pace.note(i % 6 ? 18 : 90);
+  expect(pace.now).toBe(levels[0]);
 });
 
 test("trousers and long sleeves underneath are left alone", () => {
@@ -501,26 +525,28 @@ test("trousers and long sleeves underneath are left alone", () => {
 });
 
 test("trousers follow the legs and begin under the old top", () => {
-  const { trousers } = garmentPhotos;
-  const garment = { category: "trousers", cut: "regular" } as const;
-  const pose = standing({
-    leftKnee: { x: 640, y: 740 },
-    leftAnkle: { x: 700, y: 920 },
-  });
-  const [, knee, ankle] = trousers.limbs.left;
-  const fit = fitPhoto(trousers, pose, garment, {});
-  expect(distance(fit.sleeve(knee, 1), pose.leftKnee)).toBeLessThan(20);
-  expect(distance(fit.sleeve(ankle, 1), pose.leftAnkle)).toBeLessThan(20);
-  expect(fit.topEnds).toBeNull();
+  for (const name of ["trousers", "wideTrousers"] as const) {
+    const trousers = garmentPhotos[name];
+    const garment = { category: "trousers", cut: "regular" } as const;
+    const pose = standing({
+      leftKnee: { x: 640, y: 740 },
+      leftAnkle: { x: 700, y: 920 },
+    });
+    const [, knee, ankle] = trousers.limbs.left;
+    const fit = fitPhoto(trousers, pose, garment, {});
+    expect(distance(fit.sleeve(knee, 1), pose.leftKnee)).toBeLessThan(20);
+    expect(distance(fit.sleeve(ankle, 1), pose.leftAnkle)).toBeLessThan(20);
+    expect(fit.topEnds).toBeNull();
 
-  const waist = (hem: number) => {
-    const seen = readSilhouette(maskOf(pose, 88, { hem }), pose);
-    const { body, topEnds } = fitPhoto(trousers, pose, garment, {}, seen);
-    return { y: body({ x: 0.5, y: trousers.topY }).y, topEnds: topEnds! };
-  };
-  expect(waist(480).y).toBeLessThan(480);
-  expect(waist(580).y).toBeLessThan(580);
-  expect(waist(580).topEnds).toBeGreaterThan(waist(480).topEnds);
+    const waist = (hem: number) => {
+      const seen = readSilhouette(maskOf(pose, 88, { hem }), pose);
+      const { body, topEnds } = fitPhoto(trousers, pose, garment, {}, seen);
+      return { y: body({ x: 0.5, y: trousers.topY }).y, topEnds: topEnds! };
+    };
+    expect(waist(480).y).toBeLessThan(480);
+    expect(waist(580).y).toBeLessThan(580);
+    expect(waist(580).topEnds).toBeGreaterThan(waist(480).topEnds);
+  }
 });
 
 test("a top covers one that is a little longer", () => {
