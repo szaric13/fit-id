@@ -111,7 +111,7 @@ The service-role key is server-only and must never be exposed to the browser. Pr
 
 ## 9. Architecture decision process
 
-For every material change, Claude should write a brief decision note:
+For every material change, write a brief decision note:
 
 - context/problem;
 - options considered;

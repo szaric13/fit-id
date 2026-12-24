@@ -1,6 +1,6 @@
 # FIT ID — Database Schema Draft
 
-This is a conceptual design, not a final executable migration. Before writing SQL, Claude must confirm Supabase conventions, relationships, uniqueness rules, indexes, delete behaviour and RLS policies.
+This is a conceptual design, not a final executable migration. Before writing SQL, confirm Supabase conventions, relationships, uniqueness rules, indexes, delete behaviour and RLS policies.
 
 ## 1. Ownership and identity
 
