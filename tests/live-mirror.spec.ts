@@ -40,6 +40,10 @@ test("the mirror runs on the device and sends nothing", async ({ page }) => {
   // The picture of a fabric loads when it is needed.
   await expect(page.getByText(/The fabric is an AI-generated/)).toBeVisible();
   await expect.poll(() => requests.join()).toContain("/garments/shirt-1.webp");
+  // And its back, for when someone turns around.
+  await expect
+    .poll(() => requests.join())
+    .toContain("/garments/shirt-back-1.webp");
   expect(requests.join()).not.toContain("hoodie");
   await page.getByLabel("Product").selectOption(await productId("hoodie-01"));
   await expect.poll(() => requests.join()).toContain("/garments/hoodie-5.webp");

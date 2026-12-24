@@ -14,36 +14,42 @@ import {
 } from "../src/lib/live-try-on/person-mask";
 import { createPace, levels } from "../src/lib/live-try-on/pace";
 import {
+  garmentBacks,
   garmentPhotos,
   type GarmentPhoto,
 } from "../src/lib/live-try-on/garments";
 import {
   armParts,
+  bodyNet,
   careAround,
   fitPhoto,
   photoFor,
   upperLegs,
+  type PhotoFit,
 } from "../src/lib/live-try-on/photo-fit";
 import {
   readSilhouette,
   smoothSilhouette,
 } from "../src/lib/live-try-on/silhouette";
 import {
+  asSeen,
   distance,
   readPose,
   smoothPose,
   type Joint,
+  type JointName,
   type Pose,
 } from "../src/lib/live-try-on/pose";
 import {
   garmentShape,
+  readFrame,
   type GarmentShape,
   type Path,
 } from "../src/lib/live-try-on/shape";
 
 /** A person of 1000 pixels facing the camera, with hanging arms. */
-function standing(changes: Partial<Record<keyof Pose, Partial<Joint>>> = {}) {
-  const joints: Record<keyof Pose, [number, number]> = {
+function standing(changes: Partial<Record<JointName, Partial<Joint>>> = {}) {
+  const joints: Record<JointName, [number, number]> = {
     leftEar: [530, 150],
     rightEar: [470, 150],
     leftShoulder: [600, 250],
@@ -64,9 +70,60 @@ function standing(changes: Partial<Record<keyof Pose, Partial<Joint>>> = {}) {
   return Object.fromEntries(
     Object.entries(joints).map(([name, [x, y]]) => [
       name,
-      { x, y, z: 0, visibility: 1, ...changes[name as keyof Pose] },
+      { x, y, z: 0, visibility: 1, ...changes[name as JointName] },
     ]),
-  ) as Pose;
+  ) as Record<JointName, Joint>;
+}
+
+/** The same person after a turn, in degrees. 90 looks to the own left. */
+function turned(degrees: number) {
+  const angle = (degrees / 180) * Math.PI;
+  const joints = Object.fromEntries(
+    Object.entries(standing()).map(([name, joint]) => {
+      if (!joint) return [name, joint];
+      const sideways = (joint as Joint).x - 500;
+      return [
+        name,
+        {
+          ...(joint as Joint),
+          x: 500 + sideways * Math.cos(angle),
+          z: sideways * Math.sin(angle),
+        },
+      ];
+    }),
+  ) as Record<JointName, Joint>;
+  // As the model gives them: shares of the picture, and meters.
+  const order: Partial<Record<JointName, number>> = {
+    leftEar: 7,
+    rightEar: 8,
+    leftShoulder: 11,
+    rightShoulder: 12,
+    leftElbow: 13,
+    rightElbow: 14,
+    leftWrist: 15,
+    rightWrist: 16,
+    leftHand: 19,
+    rightHand: 20,
+    leftHip: 23,
+    rightHip: 24,
+    leftKnee: 25,
+    rightKnee: 26,
+    leftAnkle: 27,
+    rightAnkle: 28,
+  };
+  const landmarks: Joint[] = [];
+  const world: Joint[] = [];
+  for (const [name, index] of Object.entries(order)) {
+    const { x, y, z, visibility } = joints[name as JointName];
+    landmarks[index] = { x: x / 1000, y: y / 1000, z: z / 1000, visibility };
+    world[index] = {
+      x: (x - 500) / 500,
+      y: (y - 550) / 500,
+      z: z / 500,
+      visibility,
+    };
+  }
+  return readPose(landmarks, 1000, 1000, world);
 }
 
 const hidden = { visibility: 0.1 };
@@ -417,6 +474,7 @@ test("the mask gives the outline, the collar and the old sleeves", () => {
 
 test("an outline changes slowly and survives missing parts", () => {
   const seen = {
+    lean: 0,
     halves: { left: [0.4, 0.4, null], right: [0.4, null, 0.5] },
     shoulders: [0.18, null] as [number | null, number | null],
     collar: null,
@@ -427,6 +485,7 @@ test("an outline changes slowly and survives missing parts", () => {
   };
   expect(smoothSilhouette(null, seen)).toBe(seen);
   const next = smoothSilhouette(seen, {
+    lean: 0,
     halves: { left: [0.8, null, 0.5], right: [null, 0.4, 0.5] },
     shoulders: [null, 0.2],
     collar: -0.1,
@@ -440,6 +499,20 @@ test("an outline changes slowly and survives missing parts", () => {
   expect(next.halves.left.slice(1)).toEqual([0.4, 0.5]);
   expect(next.halves.right[0]).toBe(0.4);
   expect(next.collar).toBe(-0.1);
+
+  // After a turn the body looks different, so the new outline counts at once.
+  const after = { ...seen, lean: 0.8, collar: 0.1 };
+  const followed = smoothSilhouette({ ...seen, collar: -0.1 }, after);
+  expect(followed.collar).toBeCloseTo(0.1);
+  expect(followed.lean).toBeCloseTo(0.8);
+  const { pose } = asSeen(turned(70));
+  const wide = readSilhouette(maskOf(standing(), 110), standing());
+  const edge = (outline: typeof wide | null) =>
+    fitPhoto(teePhoto, pose, tee, {}, outline).body({ x: 0.75, y: 0.6 }).x;
+  expect(edge(wide)).toBeCloseTo(edge(null), 0);
+  expect(edge({ ...wide, lean: pose.turn!.angle })).toBeGreaterThan(
+    edge(null) + 2,
+  );
 });
 
 test("the part with the person stays still until it no longer fits", () => {
@@ -561,15 +634,137 @@ test("a top covers one that is a little longer", () => {
   expect(hem(0.8)).toBe(hem(null));
 });
 
+test("the mirror knows how far someone has turned", () => {
+  for (const degrees of [0, 40, 80, 100, 150, 180, -60, -120]) {
+    const pose = turned(degrees);
+    expect((pose.turn!.angle / Math.PI) * 180).toBeCloseTo(degrees, 0);
+
+    const { pose: seen, fromBehind } = asSeen(pose);
+    expect(fromBehind).toBe(Math.abs(degrees) > 90);
+    // What the camera sees on the right is always called left.
+    expect(seen.leftShoulder.x).toBeGreaterThan(seen.rightShoulder.x);
+    expect(Math.abs(seen.turn!.angle)).toBeLessThanOrEqual(Math.PI / 2);
+    // The body keeps its width, also when the shoulders hide each other.
+    const { width, down, across } = readFrame(seen);
+    expect(width).toBeGreaterThan(150);
+    expect(width).toBeLessThan(215);
+    expect(down.y).toBeGreaterThan(0.99);
+    expect(across.x).toBeGreaterThan(0.99);
+  }
+  expect(asSeen(standing()).fromBehind).toBe(false);
+});
+
+test("a turn is followed the short way around", () => {
+  const calm = smoothPose(turned(175), turned(-175));
+  expect(Math.abs(calm.turn!.angle)).toBeGreaterThan(3);
+  const slow = smoothPose(turned(0), turned(4)).turn!.angle;
+  expect(slow).toBeGreaterThan(0);
+  expect(slow).toBeLessThan(turned(4).turn!.angle);
+});
+
+test("clothes go around a turned body", () => {
+  const middleOf = (photo: GarmentPhoto) => ({
+    x: (photo.shoulders.left.x + photo.shoulders.right.x) / 2,
+    y: (photo.shoulders.left.y + photo.hips.left.y) / 2,
+  });
+  const look = (degrees: number, garmentName: "tee" | "coat") => {
+    const { pose, fromBehind } = asSeen(turned(degrees));
+    const [photo, other]: GarmentPhoto[] = fromBehind
+      ? [garmentBacks[garmentName], garmentPhotos[garmentName]]
+      : [garmentPhotos[garmentName], garmentBacks[garmentName]];
+    const fit = fitPhoto(photo, pose, tee, {});
+    const otherFit = fitPhoto(other, pose, tee, {}, null, fit);
+    return { photo, other, fit, otherFit };
+  };
+
+  // Seen straight, everything shows the front as it was photographed.
+  const { fit: straight } = look(0, "tee");
+  const middle = middleOf(garmentPhotos.tee);
+  const spot = straight.spot(middle);
+  expect(straight.round).toBe(0);
+  expect(spot.fabric).toBeCloseTo(middle.x, 5);
+  expect(spot.facing).toBeGreaterThan(0.99);
+
+  for (const name of ["tee", "coat"] as const) {
+    for (const degrees of [35, 80, 100, 145, -35, -80, -100, -145]) {
+      const { photo, other, fit, otherFit } = look(degrees, name);
+      expect(fit.round).toBeGreaterThan(0.99);
+      // The surface moves, so the middle of the body shows another place.
+      const seen = fit.spot(middleOf(photo));
+      expect(Math.abs(seen.fabric - middleOf(photo).x)).toBeGreaterThan(0.05);
+
+      // Every place of the body shows the one side or the other, never both.
+      const row = (which: GarmentPhoto, y: number) =>
+        bodyNet(which, 18, 26)[Math.round(y * 26)];
+      const front = row(photo, 0.5).map((point) => fit.spot(point).facing);
+      const back = row(other, 0.5).map((p) => otherFit.spot(p, true).facing);
+      expect(Math.max(...front)).toBeGreaterThan(0);
+      expect(Math.max(...back)).toBeGreaterThan(0);
+
+      // Where the one side ends, the other one begins.
+      const edgeOf = (which: GarmentPhoto, side: PhotoFit) => {
+        const places = row(which, 0.5).map((point) => side.body(point).x);
+        return [places[1], places[places.length - 2]];
+      };
+      edgeOf(photo, fit).forEach((x, i) =>
+        expect(Math.abs(x - edgeOf(other, otherFit)[i])).toBeLessThan(6),
+      );
+
+      // Both sides end at the same height, and beside the body is nothing.
+      expect(otherFit.hem).toBeCloseTo(fit.hem, 5);
+      const [outside] = row(photo, 0.5);
+      expect(fit.spot(outside).side).toBeLessThan(0.05);
+    }
+  }
+
+  // The arm on the far side is behind the body, the near one in front.
+  expect(look(80, "tee").fit).toMatchObject({ far: 1 });
+  expect(look(-80, "tee").fit).toMatchObject({ far: -1 });
+  expect(look(80, "tee").fit.hides).toBeGreaterThan(0.9);
+  expect(look(10, "tee").fit.hides).toBe(0);
+  // From the side, a body is narrower than from the front.
+  const widthOf = (degrees: number) => {
+    const { photo, fit } = look(degrees, "tee");
+    const row = bodyNet(photo, 18, 26)[14];
+    return fit.body(row[row.length - 2]).x - fit.body(row[1]).x;
+  };
+  expect(widthOf(85)).toBeLessThan(widthOf(0) * 0.85);
+  expect(widthOf(85)).toBeGreaterThan(widthOf(0) * 0.5);
+  expect(widthOf(180)).toBeGreaterThan(widthOf(0) * 0.85);
+});
+
+test("a drawing from behind has no buttons", () => {
+  const shirt = { category: "shirts", cut: "regular" } as const;
+  const buttons = (fromBehind: boolean) =>
+    partsOf(garmentShape(standing(), shirt, {}, fromBehind)).parts.flatMap(
+      (part) => part.buttons,
+    ).length;
+  expect(buttons(false)).toBeGreaterThan(3);
+  expect(buttons(true)).toBe(0);
+});
+
 test("odd poses never break the fabric", () => {
   for (const pose of [
     standing({ leftShoulder: { x: 500 }, rightShoulder: { x: 500 } }),
     standing({ leftElbow: { x: 600, y: 250 }, leftWrist: { x: 600, y: 250 } }),
     standing({ leftHip: hidden, rightHip: hidden, leftElbow: hidden }),
+    asSeen(turned(90)).pose,
+    asSeen(turned(-91)).pose,
+    asSeen({ ...turned(90), leftHip: standing({ leftHip: hidden }).leftHip })
+      .pose,
   ]) {
     const seen = readSilhouette(maskOf(standing(), 88), pose);
-    for (const photo of Object.values(garmentPhotos) as GarmentPhoto[]) {
+    for (const photo of [
+      ...Object.values(garmentPhotos),
+      ...Object.values(garmentBacks),
+    ] as GarmentPhoto[]) {
       const fit = fitPhoto(photo, pose, tee, {}, seen);
+      for (const point of bodyNet(photo, 6, 6).flat()) {
+        for (const isOther of [false, true]) {
+          const values = Object.values(fit.spot(point, isOther));
+          expect(values.every(Number.isFinite)).toBe(true);
+        }
+      }
       const places = [0, 0.25, 0.5, 0.75, 1].flatMap((x) =>
         [0, 0.3, 0.6, 1].flatMap((y) => [
           fit.body({ x, y }),
