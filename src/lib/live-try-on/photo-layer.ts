@@ -32,7 +32,7 @@ const MAX_ARMS = 6;
 /** The corners of a net over the picture, and the triangles between them. */
 function net(name: GarmentPhotoName, side?: Side) {
   const photo: GarmentPhoto = garmentPhotos[name];
-  const [columns, rows] = side ? [18, 34] : [26, 34];
+  const [columns, rows] = side ? [10, 26] : [18, 26];
   // The right arm of the wearer is on the left of the picture.
   const middle = (photo.hips.left.x + photo.hips.right.x) / 2;
   const from = side === 1 ? middle : 0;

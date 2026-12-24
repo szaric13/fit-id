@@ -20,6 +20,8 @@ export type GarmentPhoto = {
   limbEnd: number;
   /** Where trousers begin, under the hem of a top. */
   topY: number | null;
+  /** Where the legs of trousers part, when 1 is at the hips. */
+  seatDepth: number | null;
   hemY: number;
   /** The hem again, where 1 is at the hips. */
   hemDepth: number;
@@ -61,6 +63,7 @@ export const garmentPhotos = {
     },
     limbEnd: 0.66,
     topY: null,
+    seatDepth: null,
     hemY: 0.9303,
     hemDepth: 1.108,
     collarY: 0.1569,
@@ -93,6 +96,7 @@ export const garmentPhotos = {
     },
     limbEnd: 1.02,
     topY: null,
+    seatDepth: null,
     hemY: 0.9294,
     hemDepth: 1.063,
     collarY: 0.2695,
@@ -125,6 +129,7 @@ export const garmentPhotos = {
     },
     limbEnd: 1.0,
     topY: null,
+    seatDepth: null,
     hemY: 0.9188,
     hemDepth: 1.121,
     collarY: 0.1904,
@@ -157,6 +162,7 @@ export const garmentPhotos = {
     },
     limbEnd: 1.05,
     topY: null,
+    seatDepth: null,
     hemY: 0.9073,
     hemDepth: 1.037,
     collarY: 0.1559,
@@ -186,6 +192,7 @@ export const garmentPhotos = {
     },
     limbEnd: 1.0,
     topY: null,
+    seatDepth: null,
     hemY: 0.9302,
     hemDepth: 1.546,
     collarY: 0.299,
@@ -207,6 +214,7 @@ export const garmentPhotos = {
     limbs: null,
     limbEnd: 0,
     topY: null,
+    seatDepth: null,
     hemY: 0.929,
     hemDepth: 2.448,
     collarY: 0.0987,
@@ -218,7 +226,7 @@ export const garmentPhotos = {
     limbHalf: null,
   },
   trousers: {
-    src: "/garments/trousers-1.webp",
+    src: "/garments/trousers-2.webp",
     sleeves: "legs",
     shoulders: {
       left: { x: 0.6793, y: -0.4956 },
@@ -239,12 +247,46 @@ export const garmentPhotos = {
     },
     limbEnd: 1.0,
     topY: 0.1011,
+    seatDepth: 1.4,
     hemY: 0.8772,
     hemDepth: 2.455,
     collarY: null,
     neck: 0.24,
     closedNeck: true,
     halves: { left: [0.46, 0.46, 0.46], right: [0.491, 0.491, 0.491] },
+    shoulderHeight: null,
+    inside: 0.5,
+    limbHalf: null,
+  },
+  wideTrousers: {
+    src: "/garments/wide-trousers-1.webp",
+    sleeves: "legs",
+    shoulders: {
+      left: { x: 0.6788, y: -0.1832 },
+      right: { x: 0.4208, y: -0.1909 },
+    },
+    hips: { left: { x: 0.5867, y: 0.207 }, right: { x: 0.452, y: 0.198 } },
+    limbs: {
+      left: [
+        { x: 0.5867, y: 0.207 },
+        { x: 0.5979, y: 0.5433 },
+        { x: 0.6021, y: 0.8889 },
+      ],
+      right: [
+        { x: 0.452, y: 0.198 },
+        { x: 0.4307, y: 0.5354 },
+        { x: 0.3899, y: 0.8929 },
+      ],
+    },
+    limbEnd: 1.0,
+    topY: 0.0775,
+    seatDepth: 1.63,
+    hemY: 0.9048,
+    hemDepth: 2.815,
+    collarY: null,
+    neck: 0.24,
+    closedNeck: true,
+    halves: { left: [0.514, 0.514, 0.514], right: [0.586, 0.586, 0.586] },
     shoulderHeight: null,
     inside: 0.5,
     limbHalf: null,

@@ -40,7 +40,7 @@ export function photoFor(
     case "dresses":
       return "dress";
     case "trousers":
-      return "trousers";
+      return /\bwide\b/i.test(name) ? "wideTrousers" : "trousers";
   }
 }
 
@@ -53,8 +53,6 @@ const smooth = (from: number, to: number, value: number) => {
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
 const nameOf = (side: Side) => (side === 1 ? "left" : "right");
-/** Where the legs of trousers part, when 1 is at the hips. */
-const CROTCH = 1.4;
 
 /** Place on a bone: how far along it, and how far away from it. */
 function onBone(point: Point, from: Point, to: Point) {
@@ -202,15 +200,16 @@ export function fitPhoto(
     0.7,
   );
 
+  const seat = photo.seatDepth ?? 0;
   // Trousers begin under the hem of the top, wherever that is.
   const newTop = clamp(oldHem ? oldHem - 0.15 : 0.94, 0.5, 1.1);
 
   const fitBody = (point: Point): Point => {
     const d = minus(point, from);
     let depth = dot(d, fromDown) / fromTorso;
-    if (isTrousers && depth < CROTCH) {
-      const share = (depth - topDepth) / (CROTCH - topDepth);
-      depth = newTop + share * (CROTCH - newTop);
+    if (isTrousers && depth < seat) {
+      const share = (depth - topDepth) / (seat - topDepth);
+      depth = newTop + share * (seat - newTop);
     }
     let sideways = dot(d, fromAcross) / fromWidth;
     const inner = 1 - Math.min(Math.abs(sideways) / 0.55, 1) ** 2;
@@ -308,7 +307,7 @@ export function fitPhoto(
         ? clamp((oldSleeve + 0.03) / photo.limbEnd, 1, 1.4)
         : 1;
     // Cloth turns with an arm at once, but trousers share one seat.
-    const [holds, turns] = isTrousers ? [0.1, 0.75] : [-0.15, 0.42];
+    const [holds, turns] = isTrousers ? [0.42, 1] : [-0.15, 0.42];
     return (point: Point): Point => {
       const first = onBone(point, root, middle);
       if (first.along > 0) first.along *= longer;
