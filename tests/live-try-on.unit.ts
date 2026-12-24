@@ -12,6 +12,13 @@ import {
   steadyCrop,
   type PersonMask,
 } from "../src/lib/live-try-on/person-mask";
+import {
+  armSkin,
+  moveMask,
+  readArmShifts,
+  shiftArms,
+} from "../src/lib/live-try-on/arms";
+import { createFollower } from "../src/lib/live-try-on/follower";
 import { createPace, levels } from "../src/lib/live-try-on/pace";
 import {
   garmentBacks,
@@ -555,8 +562,12 @@ test("the mirror gets lighter on a device that cannot follow", () => {
     for (let i = 0; i < pictures; i += 1) pace.note(milliseconds);
     return pace;
   };
-  expect(run(20, 500).now).toBe(levels[0]);
-  expect(run(35, 21).now).toBe(levels[1]);
+  expect(run(35, 500).now).toBe(levels[0]);
+  expect(run(45, 21).now).toBe(levels[1]);
+  // An older outline is the last thing to accept.
+  expect(levels.slice(0, -1).every((level) => level.maskEvery === 1)).toBe(
+    true,
+  );
   expect(run(80, 500).now).toBe(levels[levels.length - 1]);
   expect(run(80, 500).average).toBeCloseTo(80);
 
@@ -720,8 +731,9 @@ test("clothes go around a turned body", () => {
   // The arm on the far side is behind the body, the near one in front.
   expect(look(80, "tee").fit).toMatchObject({ far: 1 });
   expect(look(-80, "tee").fit).toMatchObject({ far: -1 });
-  expect(look(80, "tee").fit.hides).toBeGreaterThan(0.9);
-  expect(look(10, "tee").fit.hides).toBe(0);
+  expect(look(80, "tee").fit.hides(1)).toBeGreaterThan(0.9);
+  expect(look(80, "tee").fit.hides(-1)).toBe(0);
+  expect(look(10, "tee").fit.hides(1)).toBe(0);
   // From the side, a body is narrower than from the front.
   const widthOf = (degrees: number) => {
     const { photo, fit } = look(degrees, "tee");
@@ -741,6 +753,206 @@ test("a drawing from behind has no buttons", () => {
     ).length;
   expect(buttons(false)).toBeGreaterThan(3);
   expect(buttons(true)).toBe(0);
+});
+
+/** A mask with a body and with arms along the lines of this pose. */
+function armsMask(pose: Pose, beside = 0): PersonMask {
+  const mask = maskOf(pose, 88);
+  mask.pixels.fill(0);
+  const { crop, pixels } = mask;
+  const near = (x: number, y: number, a: Joint, b: Joint) => {
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const share = Math.min(
+      Math.max(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy), 0),
+      1,
+    );
+    return Math.hypot(x - a.x - dx * share, y - a.y - dy * share) < 20;
+  };
+  for (let row = 0; row < MASK_SIZE; row += 1) {
+    for (let column = 0; column < MASK_SIZE; column += 1) {
+      const x = crop.x + ((column + 0.5) / MASK_SIZE) * crop.side;
+      const y = crop.y + ((row + 0.5) / MASK_SIZE) * crop.side;
+      const arm = (["left", "right"] as const).some(
+        (side) =>
+          near(x - beside, y, pose[`${side}Shoulder`], pose[`${side}Elbow`]) ||
+          near(x - beside, y, pose[`${side}Elbow`], pose[`${side}Wrist`]),
+      );
+      const body = Math.abs(x - 500) < 88 && y > 250 && y < 600;
+      if (!arm && !body) continue;
+      const index = (row * MASK_SIZE + column) * 4;
+      pixels[index + (arm ? 1 : 2)] = 255;
+      pixels[index + 3] = 255;
+    }
+  }
+  return mask;
+}
+const skinAt = ({ crop, pixels }: PersonMask, x: number, y: number) =>
+  pixels[
+    (Math.floor(((y - crop.y) / crop.side) * MASK_SIZE) * MASK_SIZE +
+      Math.floor(((x - crop.x) / crop.side) * MASK_SIZE)) *
+      4 +
+      1
+  ];
+/** Arms held away from the body, where their outline is free. */
+const apart = (changes: Parameters<typeof standing>[0] = {}) =>
+  standing({
+    leftElbow: { x: 720, y: 380 },
+    leftWrist: { x: 800, y: 520 },
+    leftHand: { x: 820, y: 555 },
+    rightElbow: { x: 280, y: 380 },
+    rightWrist: { x: 200, y: 520 },
+    rightHand: { x: 180, y: 555 },
+    ...changes,
+  });
+
+test("arms are brought in line with the outline", () => {
+  const pose = apart();
+  const exact = readArmShifts(armsMask(pose), pose);
+  expect(Math.hypot(exact.left.elbow.x, exact.left.elbow.y)).toBeLessThan(6);
+  expect(Math.hypot(exact.left.wrist.x, exact.left.wrist.y)).toBeLessThan(6);
+
+  // The arm is really 25 pixels further to the right than the model says.
+  const shifts = readArmShifts(armsMask(pose, 25), pose);
+  const better = shiftArms(pose, shifts);
+  for (const name of ["leftElbow", "leftWrist", "rightWrist"] as const) {
+    expect(better[name].x).toBeGreaterThan(pose[name].x + 8);
+  }
+  expect(better.leftShoulder).toEqual(pose.leftShoulder);
+
+  // In front of the body there is no outline to follow.
+  const covered = standing({
+    leftElbow: { x: 560, y: 380 },
+    leftWrist: { x: 470, y: 400 },
+  });
+  const none = readArmShifts(armsMask(covered, 10), covered);
+  expect(none.left.wrist).toEqual({ x: 0, y: 0 });
+});
+
+test("skin of an arm is found where the model is wrong about it", () => {
+  // The forearm lies across the chest, higher than the model says.
+  const real = standing({
+    leftElbow: { x: 610, y: 400 },
+    leftWrist: { x: 450, y: 330 },
+  });
+  const guess = standing({
+    leftElbow: { x: 610, y: 400 },
+    leftWrist: { x: 450, y: 390 },
+    leftHand: { x: 420, y: 390 },
+  });
+  const mask = armsMask(real);
+  const marks = armSkin(mask, armParts(teePhoto, guess));
+  const marked = (x: number, y: number) => {
+    const at = (value: number, from: number) =>
+      Math.floor(((value - from) / mask.crop.side) * MASK_SIZE);
+    return marks[at(y, mask.crop.y) * MASK_SIZE + at(x, mask.crop.x)];
+  };
+  expect(marked(530, 365)).toBe(255);
+  expect(marked(455, 332)).toBe(255);
+  // Not the clothes, nor the shoulder that the sleeve covers.
+  expect(marked(500, 480)).toBe(0);
+  expect(marked(602, 270)).toBe(0);
+});
+
+test("an older outline moves along with the arms", () => {
+  const before = apart();
+  const after = apart({
+    leftElbow: { x: 720, y: 240 },
+    leftWrist: { x: 860, y: 160 },
+    leftHand: { x: 890, y: 140 },
+  });
+  const mask = armsMask(before);
+  expect(skinAt(mask, 780, 485)).toBe(255);
+  expect(moveMask(mask, before, before).pixels).toBe(mask.pixels);
+
+  const moved = moveMask(mask, before, after);
+  // The arm is gone from its old place and is visible in the new one.
+  expect(skinAt(moved, 780, 485)).toBe(0);
+  expect(skinAt(moved, 800, 194)).toBe(255);
+  // The other arm did not move, and the original is not changed.
+  expect(skinAt(moved, 220, 485)).toBe(255);
+  expect(skinAt(mask, 780, 485)).toBe(255);
+});
+
+test("the follower asks for a new outline only when it has to", () => {
+  const size = { width: 1000, height: 1000 };
+  let reads = 0;
+  const look = (follower: ReturnType<typeof createFollower>, now = 0) =>
+    follower.look(
+      () => {
+        reads += 1;
+        return { mask: maskOf(standing(), 88), took: now ? 200 : 10 };
+      },
+      { now, every: 2, withLegs: false, size },
+    );
+  const follower = createFollower();
+  expect(follower.see(null)).toBeNull();
+  expect(look(follower)).toBeNull();
+  for (let i = 0; i < 6; i += 1) {
+    follower.see(standing());
+    expect(look(follower)?.fromBehind).toBe(false);
+  }
+  expect(reads).toBe(3);
+
+  // A fast turn does not wait, but a slow device gets its breaks.
+  reads = 0;
+  const turning = createFollower();
+  for (const degrees of [0, 40, 80, 120, 160]) {
+    turning.see(turned(degrees));
+    look(turning);
+  }
+  expect(reads).toBe(5);
+  expect(look(turning)?.fromBehind).toBe(true);
+  reads = 0;
+  const slow = createFollower();
+  for (let i = 0; i < 6; i += 1) {
+    slow.see(turned(i * 40));
+    look(slow, 1000 + i * 50);
+  }
+  expect(reads).toBe(1);
+});
+
+test("front and back do not flicker when someone stands sideways", () => {
+  expect(asSeen(turned(94), false).fromBehind).toBe(false);
+  expect(asSeen(turned(86), true).fromBehind).toBe(true);
+  expect(asSeen(turned(100), false).fromBehind).toBe(true);
+  expect(asSeen(turned(80), true).fromBehind).toBe(false);
+});
+
+test("an arm in front of the body does not change its width", () => {
+  const free = readSilhouette(maskOf(standing(), 88), standing());
+  expect(free.halves.left[0]).not.toBeNull();
+  const covered = standing({
+    leftElbow: { x: 620, y: 380 },
+    leftWrist: { x: 470, y: 370 },
+    leftHand: { x: 440, y: 370 },
+  });
+  const { halves } = readSilhouette(maskOf(standing(), 88), covered);
+  expect(halves.left[0]).toBeNull();
+  expect(halves.right[0]).toBeNull();
+  expect(smoothSilhouette(free, { ...free, halves }).halves).toEqual(
+    free.halves,
+  );
+});
+
+test("the body hides an arm behind it", () => {
+  const hidden = (z: number) =>
+    fitPhoto(
+      hoodiePhoto,
+      standing({ leftWrist: { x: 520, y: 480, z } }),
+      hoodie,
+      {},
+    ).hides(1);
+  expect(hidden(-60)).toBe(0);
+  expect(hidden(140)).toBeGreaterThan(0.9);
+});
+
+test("a small turn keeps both sides of the garment", () => {
+  // Otherwise old clothes would show on one side of the body.
+  const fit = fitPhoto(teePhoto, asSeen(turned(2)).pose, tee, {});
+  expect(fit.round).toBe(0);
+  for (const row of bodyNet(teePhoto, 18, 26)) {
+    for (const point of row) expect(fit.spot(point).facing).toBe(1);
+  }
 });
 
 test("odd poses never break the fabric", () => {
