@@ -187,8 +187,8 @@ export type PhotoFit = {
   opens: number;
   /** The arm or leg that is further away, and has to be drawn first. */
   far: Side;
-  /** From 0 to 1, how much of the far arm the body hides. */
-  hides: number;
+  /** From 0 to 1, how much of an arm the body hides. */
+  hides: (side: Side) => number;
   /** Camera pixels per picture width, for sharp edges and shadows. */
   scale: number;
   /** Where a top over trousers ends, in shoulder widths below the chest. */
@@ -514,7 +514,11 @@ export function fitPhoto(
       // Not up to the seam at the side, which is no edge on a round body.
       edge: at(clamp(share, -0.8, 0.8) * width),
       side: 0.5 + Math.min(beside * fromWidth, under) / (2 * EDGE_REACH),
-      facing: Math.cos(place) * (isOtherSide ? -1 : 1),
+      // Without the other side, this one is all there is.
+      facing:
+        round === 0 && !isOtherSide
+          ? 1
+          : Math.cos(place) * (isOtherSide ? -1 : 1),
     };
   };
   return {
@@ -522,7 +526,19 @@ export function fitPhoto(
     round,
     opens: 1 - aside,
     far,
-    hides: isTrousers ? 0 : smooth(0.4, 0.75, Math.abs(sin)),
+    hides: (side) => {
+      if (isTrousers) return 0;
+      const { wrist, seen: isSeen } = readArm(pose, frame, side);
+      const depth = (pose.leftShoulder.z + pose.rightShoulder.z) / 2;
+      // An arm on the other side of the body, such as a hand on the back.
+      const behind = isSeen
+        ? smooth(0.3, 0.6, (wrist.z - depth) / width) * (1 - aside)
+        : 0;
+      return Math.max(
+        side === far ? smooth(0.4, 0.75, Math.abs(sin)) : 0,
+        behind,
+      );
+    },
     body: fitBody,
     sleeve: (point, side) => (side === 1 ? left : right)(point),
     scale,

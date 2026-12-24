@@ -29,11 +29,8 @@ void main() {
   // Nor does the neck opening go beyond the side of the body.
   second = mix(second, min(second, seen.z), round_) * opens;
   if (edge < 0.02 && second < 0.02) discard;
-  // The near leg covers the far one, but the space around it does not.
-  if (firm > 0.0) {
-    if (edge < 0.5) discard;
-    edge = max(edge, 0.6);
-  }
+  // Fabric covers what is behind it, but the space around it does not.
+  if (firm > 0.0 && edge < 0.5) discard;
   // The body hides the arm that is further away.
   if (hides > 0.0 && texture(front, gl_FragCoord.xy / size).g > mix(1.01, 0.5, hides)) discard;
   // The dark inside of a hood is not visible from the side.
@@ -52,7 +49,7 @@ void main() {
 export const wearFragment = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 result;
-uniform sampler2D camera, person, clothesLight, bodyPart, sleevePart;
+uniform sampler2D camera, person, clothesLight, bodyPart, sleevePart, armsSkin;
 uniform vec2 size, down, chest;
 uniform vec3 crop, color, light;
 uniform float unit, soft, inside, seed;
@@ -166,6 +163,7 @@ void main() {
     armSleeve = max(armSleeve, (1.0 - smoothstep(reach[i].y * 0.85, reach[i].y, d)) * reach[i].z);
     armOld = max(armOld, 1.0 - smoothstep(reach[i].x * 0.85, reach[i].x, d));
   }
+  armSkin = max(armSkin, smoothstep(0.2, 0.6, texture(armsSkin, m).r));
   // The rim of a hand is mixed with the clothes behind it, so it is left out.
   float bare = max(smoothstep(0.55, 0.8, who.g) * armSkin, oldInside * armSleeve);
 

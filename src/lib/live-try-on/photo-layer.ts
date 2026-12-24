@@ -1,3 +1,4 @@
+import { armSkin } from "@/lib/live-try-on/arms";
 import { LIGHT_SIZE, MASK_SIZE } from "@/lib/live-try-on/person-mask";
 import type { PersonMask } from "@/lib/live-try-on/person-mask";
 import {
@@ -178,6 +179,7 @@ export function createPhotoLayer(): PhotoLayer | null {
   const cameraTexture = texture();
   const personTexture = texture();
   const lightTexture = texture();
+  const armsTexture = texture();
   const parts = [0, 1].map(() => ({
     texture: texture(),
     frame: gl.createFramebuffer(),
@@ -329,10 +331,7 @@ export function createPhotoLayer(): PhotoLayer | null {
         gl.uniform1f(uniform(bend, "round_"), side ? 0 : round);
         gl.uniform1f(uniform(bend, "firm"), firm ? 1 : 0);
         gl.uniform1f(uniform(bend, "opens"), side ? 1 : place.opens);
-        gl.uniform1f(
-          uniform(bend, "hides"),
-          side === place.far ? place.hides : 0,
-        );
+        gl.uniform1f(uniform(bend, "hides"), side ? place.hides(side) : 0);
         fill(0, placeBuffer, mesh.places, 2);
         fill(1, spotBuffer, mesh.spots, 3);
         fill(2, turnedBuffer, mesh.turned, 4);
@@ -357,19 +356,19 @@ export function createPhotoLayer(): PhotoLayer | null {
         gl.uniform2f(uniform(bend, "shape"), shape[0], shape[1]);
         gl.uniform2f(uniform(bend, "extra"), extra[0], extra[1]);
         if (index) {
-          const [far, near] = face.nets
+          const limbs = face.nets
             .slice(1)
             .sort((a) => (a.side === fit.far ? -1 : 1));
-          if (!far) return;
-          if (fit.opens === 1) {
-            drawNet(face, far, fit);
-            drawNet(face, near, fit);
-          } else {
-            // One in front of the other, seen from the side.
-            drawNet(face, near, fit);
-            drawNet(face, far, fit);
-            drawNet(face, near, fit, false, true);
-          }
+          // First the edges of all parts together, because a bent arm or
+          // crossed legs lie on themselves.
+          gl.enable(gl.BLEND);
+          gl.blendEquation(gl.MAX);
+          for (const limb of limbs) drawNet(face, limb, fit);
+          gl.disable(gl.BLEND);
+          // Then the fabric, where the last one is in front.
+          gl.colorMask(true, false, true, false);
+          for (const limb of limbs) drawNet(face, limb, fit, false, true);
+          gl.colorMask(true, true, true, true);
           return;
         }
         if (fit.round > 0)
@@ -414,11 +413,28 @@ export function createPhotoLayer(): PhotoLayer | null {
         gl.UNSIGNED_BYTE,
         mask.light,
       );
+      bindTo(5, armsTexture);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.R8,
+        MASK_SIZE,
+        MASK_SIZE,
+        0,
+        gl.RED,
+        gl.UNSIGNED_BYTE,
+        armSkin(mask, look.arms),
+      );
       bindTo(3, parts[0].texture);
       bindTo(4, parts[1].texture);
-      ["camera", "person", "clothesLight", "bodyPart", "sleevePart"].forEach(
-        (sampler, i) => gl.uniform1i(uniform(wear, sampler), i),
-      );
+      [
+        "camera",
+        "person",
+        "clothesLight",
+        "bodyPart",
+        "sleevePart",
+        "armsSkin",
+      ].forEach((sampler, i) => gl.uniform1i(uniform(wear, sampler), i));
       const set = (key: string, ...values: number[]) => {
         const where = uniform(wear, key);
         if (values.length === 1) gl.uniform1f(where, values[0]);
