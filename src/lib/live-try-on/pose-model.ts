@@ -1,4 +1,4 @@
-import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
+import type { Landmark, NormalizedLandmark } from "@mediapipe/tasks-vision";
 import {
   createMaskReader,
   type Crop,
@@ -70,6 +70,8 @@ export type PoseReader = {
   /** The person in the picture, and how many milliseconds it took to look. */
   read(video: HTMLVideoElement): {
     landmarks: NormalizedLandmark[] | undefined;
+    /** The same joints in meters, which also tells how the person is turned. */
+    world: Landmark[] | undefined;
     took: number;
   };
   close(): void;
@@ -92,10 +94,12 @@ export async function loadPoseReader(): Promise<PoseReader> {
   );
   return {
     read(video) {
-      const { result, took } = model.run(
-        (pose) => pose.detectForVideo(video, performance.now()).landmarks[0],
+      const { result, took } = model.run((pose) =>
+        pose.detectForVideo(video, performance.now()),
       );
-      return { landmarks: result, took };
+      const [landmarks] = result.landmarks;
+      const [world] = result.worldLandmarks;
+      return { landmarks, world, took };
     },
     close: () => model.close(),
   };

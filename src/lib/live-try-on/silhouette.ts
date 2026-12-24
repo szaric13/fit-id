@@ -13,6 +13,8 @@ import {
 
 /** What the mask says about the body, in shoulder joint distances. */
 export type Silhouette = {
+  /** How far the body was turned then, see Turn. */
+  lean: number;
   /**
    * Half widths at chest, waist and hips, on the left and on the right. Null
    * when not visible.
@@ -47,10 +49,14 @@ export const SHOULDER_AT = 0.36;
 const FACE = 0;
 const SKIN = 1;
 const CLOTHES = 2;
+const PERSON = 3;
+/** Turned further than this, an arm hangs in front of the body. */
+const SIDEWAYS = 0.6;
 
 export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
   const frame = readFrame(pose);
-  const { at, width, torso, top, across, down } = frame;
+  const { at, width, torso, top, across, down, lean } = frame;
+  const isSideways = Math.abs(lean) > SIDEWAYS;
   const { crop, pixels } = mask;
   const value = ({ x, y }: Point, channel: number) => {
     const column = Math.floor(((x - crop.x) / crop.side) * MASK_SIZE);
@@ -64,6 +70,15 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
 
   /** Clothes end at the body's edge, or where an arm begins. */
   const reach = (side: Side, below: number) => {
+    if (isSideways) {
+      // Whatever is seen there, arms included, is as wide as the body.
+      for (let out = 0; out < width * 1.1; out += step) {
+        const person = value(at(side * out, below), PERSON);
+        if (person === null) return null;
+        if (person < 128) return out > width * 0.1 ? out : null;
+      }
+      return null;
+    }
     const { shoulder, bend, end } = readArm(pose, frame, side);
     let limit = Infinity;
     for (const [from, to] of [
@@ -118,7 +133,7 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
         Math.max(value(point, SKIN) ?? 0, value(point, CLOTHES) ?? 0) > 128
       );
     };
-    if (!isBody(0)) return null;
+    if (isSideways || !isBody(0)) return null;
     let above = 0;
     while (above < width * 0.5 && isBody(above)) above += step;
     // Hair or a hood would make the shoulder look much higher.
@@ -131,7 +146,7 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
       const point = at(side * out, -width * 0.27);
       return Math.max(value(point, SKIN) ?? 0, value(point, FACE) ?? 0) > 128;
     };
-    if (!isBare(0)) return null;
+    if (isSideways || !isBare(0)) return null;
     let out = 0;
     while (out < width * 0.4 && isBare(out)) out += step;
     return out / width;
@@ -181,6 +196,7 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
     return null;
   }) as Silhouette["sleeves"];
   return {
+    lean,
     halves,
     shoulders,
     collar,
@@ -244,17 +260,23 @@ function findHem({ crop, pixels, colors }: PersonMask, pose: Pose) {
   return best.depth;
 }
 
-/** Follows changes slowly, because a body does not change its width. */
+/**
+ * Follows changes slowly, because a body does not change its width. It only
+ * looks different when it turns, and then the old outline says nothing.
+ */
 export function smoothSilhouette(
   previous: Silhouette | null,
   next: Silhouette,
 ): Silhouette {
   if (!previous) return next;
+  const turned = Math.abs(next.lean - previous.lean);
+  const speed = Math.min(0.25 + turned * 2, 1);
   const follow = (from: number | null, to: number | null) =>
-    from === null ? to : to === null ? from : from + (to - from) * 0.25;
+    from === null ? to : to === null ? from : from + (to - from) * speed;
   const followAll = <T extends (number | null)[]>(from: T, to: T) =>
     from.map((value, i) => follow(value, to[i])) as T;
   return {
+    lean: previous.lean + (next.lean - previous.lean) * speed,
     halves: {
       left: followAll(previous.halves.left, next.halves.left),
       right: followAll(previous.halves.right, next.halves.right),

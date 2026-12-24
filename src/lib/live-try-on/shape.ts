@@ -64,6 +64,14 @@ export function direction(from: Point, to: Point): Point {
   return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
 }
 
+/** Goes from 0 to 1 between two values, slowly at both ends. */
+export const smooth = (from: number, to: number, value: number) => {
+  const t = Math.min(Math.max((value - from) / (to - from), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+/** A quarter turn, from the way to the left arm to the way to the feet. */
+const turnRight = ({ x, y }: Point): Point => ({ x: -y, y: x });
+
 /** The body as a small map: `across` runs to its left, `down` to the feet. */
 export type Frame = {
   top: Point;
@@ -75,6 +83,8 @@ export type Frame = {
   torso: number;
   /** Hip joints apart. */
   hipWidth: number;
+  /** How far the body is turned away from the camera, see Turn. */
+  lean: number;
   /** A place on the body, measured from between the shoulders. */
   at: (sideways: number, below: number) => Point;
 };
@@ -82,18 +92,30 @@ export type Frame = {
 export function readFrame(pose: Pose): Frame {
   const { leftShoulder, rightShoulder, leftHip, rightHip } = pose;
   const top = between(leftShoulder, rightShoulder);
-  const across = direction(rightShoulder, leftShoulder);
+  const line = direction(rightShoulder, leftShoulder);
   const shoulders = distance(leftShoulder, rightShoulder);
+  const lean = pose.turn?.angle ?? 0;
+  // Seen from the side, the line between the shoulders means nothing.
+  const reliable = smooth(0.5, 0.85, Math.cos(lean));
   const hipsVisible = isVisible(leftHip, rightHip);
   const hips = between(leftHip, rightHip);
   // On a laptop the hips are often outside the picture. Then the body is
   // assumed to continue straight down from the shoulders.
   const down = hipsVisible
     ? direction(top, hips)
-    : { x: -across.y, y: across.x };
-  const torso = hipsVisible ? distance(top, hips) : shoulders * 1.5;
+    : direction(
+        { x: 0, y: 0 },
+        between({ x: 0, y: 1 }, turnRight(line), reliable),
+      );
+  const level = { x: down.y, y: -down.x };
+  const across = direction({ x: 0, y: 0 }, between(level, line, reliable));
   // Turned sideways the shoulders come together, but the clothes do not.
-  const width = Math.max(shoulders, torso * 0.42);
+  const full = pose.turn
+    ? pose.turn.width +
+      (shoulders - pose.turn.width) * smooth(0.8, 0.95, Math.cos(lean))
+    : shoulders;
+  const torso = hipsVisible ? distance(top, hips) : full * 1.5;
+  const width = Math.max(full, torso * 0.42);
   const hipWidth = hipsVisible
     ? Math.max(distance(leftHip, rightHip), width * 0.5)
     : width * 0.62;
@@ -104,6 +126,7 @@ export function readFrame(pose: Pose): Frame {
     width,
     torso,
     hipWidth,
+    lean,
     at: (sideways, below) => add(add(top, down, below), across, sideways),
   };
 }
@@ -695,6 +718,7 @@ export function garmentShape(
   pose: Pose,
   garment: LiveGarment,
   body: LiveBody,
+  fromBehind = false,
 ): ShapeResult {
   if (!isVisible(pose.leftShoulder, pose.rightShoulder)) {
     return { visible: false, missing: "shoulders" };
@@ -717,6 +741,15 @@ export function garmentShape(
     category === "trousers"
       ? trousers(pose, frame, garment, body)
       : upperGarment(pose, frame, category, garment, body);
+
+  // Buttons, lapels and pockets are on the front.
+  if (fromBehind) {
+    for (const part of parts) {
+      part.panels = [];
+      part.buttons = [];
+      if (!["tshirts", "knitwear"].includes(category)) part.lines = [];
+    }
+  }
 
   const longSleeves =
     category !== "trousers" && upperStyles[category].sleeves === "long";
