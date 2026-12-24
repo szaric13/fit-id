@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { colorFor } from "@/lib/live-try-on/colors";
 import { drawFrame } from "@/lib/live-try-on/draw";
 import type { LiveBody } from "@/lib/live-try-on/fit";
+import { garmentPhotos, type GarmentPhoto } from "@/lib/live-try-on/garments";
 import { createLightReader } from "@/lib/live-try-on/light";
 import {
   cropAround,
@@ -21,12 +22,7 @@ import {
   type Crop,
   type PersonMask,
 } from "@/lib/live-try-on/person-mask";
-import {
-  armParts,
-  fitPhoto,
-  garmentPhotos,
-  upperLegs,
-} from "@/lib/live-try-on/photo-fit";
+import { armParts, fitPhoto, upperLegs } from "@/lib/live-try-on/photo-fit";
 import {
   createPhotoLayer,
   type PhotoLayer,
@@ -50,6 +46,7 @@ const hints = {
   person: "Step into the picture, facing the camera.",
   shoulders: "Move so that both shoulders are in the picture.",
   legs: "Step back until your legs are in the picture.",
+  standing: "Stand up to see trousers on you.",
 };
 type Hint = keyof typeof hints;
 
@@ -98,6 +95,8 @@ export function LiveMirror({
 
   const [loading, setLoading] = useState(false);
   const [fabricLoading, setFabricLoading] = useState(false);
+  /** Without the graphics that fabric needs, clothes are drawn. */
+  const [onlyDrawn, setOnlyDrawn] = useState(false);
   const [message, setMessage] = useState<string>();
   const [hint, setHint] = useState<Hint | null>(null);
   const [countdown, setCountdown] = useState(0);
@@ -221,6 +220,7 @@ export function LiveMirror({
         state !== "failed" &&
         (state === "loading" || !person || person === "loading");
       setFabricLoading(isLoading);
+      setOnlyDrawn(state === "failed");
       if (isLoading) {
         drawFrame(context, video, size, null);
       } else if (
@@ -237,12 +237,15 @@ export function LiveMirror({
         // Otherwise it would swim behind a moving person.
         if (!looks) return;
         const started = performance.now();
-        const photo = garmentPhotos[fabric];
+        const photo: GarmentPhoto = garmentPhotos[fabric];
         const { top: chest, width: unit, down } = readFrame(pose);
         // Not the calmed pose, which stays behind a little.
         const place = readFrame(exact);
         if (!known || started >= known.until) {
-          crop = steadyCrop(crop, cropAround(pose, size));
+          crop = steadyCrop(
+            crop,
+            cropAround(pose, size, photo.hemDepth > 1.25),
+          );
           const { mask, took } = person.read(video, crop, size);
           silhouette = smoothSilhouette(silhouette, readSilhouette(mask, pose));
           const pause = took > SLOW_MASK ? took * 1.5 : 0;
@@ -258,7 +261,7 @@ export function LiveMirror({
           fit: fitPhoto(photo, pose, current.garment, current.body, silhouette),
           mask,
           arms: armParts(photo, pose, silhouette),
-          legs: upperLegs(pose),
+          legs: upperLegs(photo, pose),
           chest,
           unit,
           down,
@@ -470,7 +473,7 @@ export function LiveMirror({
         ) : null}
         <p className="text-sm leading-relaxed text-muted-foreground">
           {product.isDemo ? "Demo product. " : ""}
-          {fabric
+          {!onlyDrawn
             ? "The fabric is an AI-generated picture that follows your body, not a photo of this piece."
             : "This is a drawing based on the category, color and measurements, not a photo of the piece."}{" "}
           It gives an idea of width and length, not proof of fit.

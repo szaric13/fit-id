@@ -14,6 +14,8 @@ export type PersonMask = {
   crop: Crop;
   /** Per pixel: hair and face, other skin, clothes, and the whole person. */
   pixels: Uint8Array;
+  /** The same square of the camera picture. */
+  colors: Uint8ClampedArray;
   /** Where the clothes are lighter or darker than on average, 128 is equal. */
   light: Uint8Array;
 };
@@ -29,6 +31,8 @@ const OTHERS = 5;
 export function cropAround(
   pose: Pose,
   size: { width: number; height: number },
+  /** For clothes that reach below the hips. */
+  withLegs = false,
 ): Crop {
   const { width, torso } = readFrame(pose);
   const points = [
@@ -43,6 +47,9 @@ export function cropAround(
       pose.rightHand,
       pose.leftHip,
       pose.rightHip,
+      ...(withLegs
+        ? [pose.leftKnee, pose.rightKnee, pose.leftAnkle, pose.rightAnkle]
+        : []),
     ].filter(({ visibility }) => visibility >= 0.4),
   ];
   const xs = points.map(({ x }) => x);
@@ -182,7 +189,7 @@ export function createMaskReader(segmenter: ImageSegmenter): MaskReader {
       }
       const colors = context.getImageData(0, 0, MASK_SIZE, MASK_SIZE).data;
       const light = lightOnClothes(colors, (i) => pixels[i * 4 + 2] > 150);
-      return { crop, pixels, light };
+      return { crop, pixels, colors, light };
     },
     close: () => segmenter.close(),
   };

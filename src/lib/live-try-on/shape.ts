@@ -42,7 +42,7 @@ export type GarmentShape = {
 
 export type ShapeResult =
   | { visible: true; shape: GarmentShape }
-  | { visible: false; missing: "shoulders" | "legs" };
+  | { visible: false; missing: "shoulders" | "legs" | "standing" };
 
 /** 1 is the person's left, which is on the right of the camera picture. */
 export type Side = 1 | -1;
@@ -709,6 +709,10 @@ export function garmentShape(
   }
 
   const frame = readFrame(pose);
+  // Sitting, the thighs point at the camera, which no picture can follow.
+  if (category === "trousers" && isSeated(pose, frame)) {
+    return { visible: false, missing: "standing" };
+  }
   const parts =
     category === "trousers"
       ? trousers(pose, frame, garment, body)

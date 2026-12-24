@@ -1,11 +1,14 @@
 import {
   drawnLength,
   drawnWidth,
-  usualLengths,
   type LiveBody,
   type LiveCategory,
   type LiveGarment,
 } from "@/lib/live-try-on/fit";
+import type {
+  GarmentPhoto,
+  GarmentPhotoName,
+} from "@/lib/live-try-on/garments";
 import { distance, type Point, type Pose } from "@/lib/live-try-on/pose";
 import {
   add,
@@ -20,96 +23,25 @@ import {
 } from "@/lib/live-try-on/shape";
 import type { Silhouette } from "@/lib/live-try-on/silhouette";
 
-/**
- * A garment that was photographed on a person. The joints of that person are
- * known, so the garment can move from their body to the visitor's. Positions
- * are shares of the picture.
- */
-export type GarmentPhoto = {
-  src: string;
-  joints: Record<
-    | "leftShoulder"
-    | "rightShoulder"
-    | "leftElbow"
-    | "rightElbow"
-    | "leftWrist"
-    | "rightWrist"
-    | "leftHip"
-    | "rightHip",
-    Point
-  >;
-  /** Lowest line of the body part. */
-  hemY: number;
-  /** Lowest point of the neck opening. */
-  collarY: number;
-  /** Half the width of the neck opening, in shoulder joint distances. */
-  neck: number;
-  /** Half widths at chest, waist and hips, in shoulder joint distances. */
-  halves: Record<"left" | "right", [number, number, number]>;
-  /** Height of the shoulders above the joints, see Silhouette. */
-  shoulders: Record<"left" | "right", number>;
-  longSleeves: boolean;
-  /** Where the sleeve ends on its bone: upper arm when short, else forearm. */
-  sleeveEnd: number;
-  /** Brightness of the inside behind the neck, where 1 is the outside. */
-  inside: number;
-};
-
-export const garmentPhotos = {
-  tee: {
-    src: "/garments/tee-3.webp",
-    joints: {
-      leftShoulder: { x: 0.7858, y: 0.1471 },
-      rightShoulder: { x: 0.2782, y: 0.1522 },
-      leftElbow: { x: 0.8376, y: 0.546 },
-      rightElbow: { x: 0.224, y: 0.5521 },
-      leftWrist: { x: 0.8499, y: 0.9284 },
-      rightWrist: { x: 0.2174, y: 0.9431 },
-      leftHip: { x: 0.6754, y: 0.9098 },
-      rightHip: { x: 0.3964, y: 0.9123 },
-    },
-    hemY: 0.985,
-    collarY: 0.1312,
-    neck: 0.245,
-    halves: { left: [0.41, 0.451, 0.466], right: [0.483, 0.477, 0.51] },
-    shoulders: { left: 0.184, right: 0.182 },
-    longSleeves: false,
-    sleeveEnd: 0.66,
-    inside: 0.5,
-  },
-  hoodie: {
-    src: "/garments/hoodie-4.webp",
-    joints: {
-      leftShoulder: { x: 0.7287, y: 0.3104 },
-      rightShoulder: { x: 0.2767, y: 0.2876 },
-      leftElbow: { x: 0.7583, y: 0.6726 },
-      rightElbow: { x: 0.1994, y: 0.6315 },
-      leftWrist: { x: 0.7382, y: 0.9697 },
-      rightWrist: { x: 0.2039, y: 0.9229 },
-      leftHip: { x: 0.6031, y: 0.9283 },
-      rightHip: { x: 0.3586, y: 0.9105 },
-    },
-    hemY: 0.95,
-    collarY: 0.243,
-    neck: 0.2,
-    halves: { left: [0.486, 0.5, 0.5], right: [0.516, 0.492, 0.48] },
-    shoulders: { left: 0.24, right: 0.24 },
-    longSleeves: true,
-    sleeveEnd: 1.02,
-    inside: 0.2,
-  },
-} satisfies Record<string, GarmentPhoto>;
-
-export type GarmentPhotoName = keyof typeof garmentPhotos;
-
-/** Which picture shows this kind of garment. The others are drawn. */
+/** Which picture shows this kind of garment. */
 export function photoFor(
   category: LiveCategory,
   name: string,
-): GarmentPhotoName | null {
-  if (category === "tshirts") return "tee";
-  if (category === "knitwear" && /\bhood(ie|ed)\b/i.test(name)) return "hoodie";
-  return null;
+): GarmentPhotoName {
+  switch (category) {
+    case "tshirts":
+      return "tee";
+    case "shirts":
+      return "shirt";
+    case "knitwear":
+      return /\bhood(ie|ed)\b/i.test(name) ? "hoodie" : "sweater";
+    case "outerwear":
+      return "coat";
+    case "dresses":
+      return "dress";
+    case "trousers":
+      return "trousers";
+  }
 }
 
 const clamp = (value: number, low: number, high: number) =>
@@ -120,19 +52,9 @@ const smooth = (from: number, to: number, value: number) => {
 };
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
-
-const upperJoints = (photo: GarmentPhoto, side: Side) =>
-  side === 1
-    ? [
-        photo.joints.leftShoulder,
-        photo.joints.leftElbow,
-        photo.joints.leftWrist,
-      ]
-    : [
-        photo.joints.rightShoulder,
-        photo.joints.rightElbow,
-        photo.joints.rightWrist,
-      ];
+const nameOf = (side: Side) => (side === 1 ? "left" : "right");
+/** Where the legs of trousers part, when 1 is at the hips. */
+const CROTCH = 1.4;
 
 /** Place on a bone: how far along it, and how far away from it. */
 function onBone(point: Point, from: Point, to: Point) {
@@ -146,19 +68,34 @@ function onBone(point: Point, from: Point, to: Point) {
 
 /**
  * How far around this point of the garment old clothes are its business, from
- * 0 to 1. This ends slowly at the hem and the cuffs, because further down are
- * trousers and, below a short sleeve, a sleeve that stays.
+ * 0 to 1. This ends slowly where other clothes begin: at the hem of a top, at
+ * the cuffs, and above trousers.
  */
 export function careAround(photo: GarmentPhoto, point: Point, side?: Side) {
-  if (!side) return 1 - smooth(photo.hemY - 0.22, photo.hemY - 0.06, point.y);
-  const [shoulder, elbow, wrist] = upperJoints(photo, side);
-  const { along } = photo.longSleeves
-    ? onBone(point, elbow, wrist)
-    : onBone(point, shoulder, elbow);
-  const cuff =
-    1 - smooth(photo.sleeveEnd - 0.16, photo.sleeveEnd - 0.02, along);
+  const { limbs, sleeves, limbEnd } = photo;
+  const belowTop =
+    photo.topY === null
+      ? 1
+      : smooth(photo.topY + 0.01, photo.topY + 0.05, point.y);
+  if (!side || !limbs) {
+    if (sleeves === "legs") return belowTop;
+    const aboveHem = 1 - smooth(photo.hemY - 0.22, photo.hemY - 0.06, point.y);
+    if (sleeves !== "none") return aboveHem;
+    // Next to a dress without sleeves, the shoulders of a top stay visible.
+    const armpit =
+      photo.shoulders.left.y +
+      (photo.hips.left.y - photo.shoulders.left.y) * 0.3;
+    return aboveHem * smooth(armpit - 0.02, armpit + 0.06, point.y);
+  }
+  const [start, bend, tip] = limbs[nameOf(side)];
+  const { along } =
+    sleeves === "short" ? onBone(point, start, bend) : onBone(point, bend, tip);
+  if (sleeves === "legs") {
+    return belowTop * (1 - smooth(limbEnd - 0.1, limbEnd, along));
+  }
+  const cuff = 1 - smooth(limbEnd - 0.16, limbEnd - 0.02, along);
   // Hands rest on legs, whose trousers are not part of a sleeve.
-  return photo.longSleeves && along > 0 ? cuff * 0.45 : cuff;
+  return sleeves === "long" && along > 0 ? cuff * 0.45 : cuff;
 }
 
 export type PhotoFit = {
@@ -167,6 +104,8 @@ export type PhotoFit = {
   sleeve: (point: Point, side: Side) => Point;
   /** Camera pixels per picture width, for sharp edges and shadows. */
   scale: number;
+  /** Where a top over trousers ends, in shoulder widths below the chest. */
+  topEnds: number | null;
 };
 
 export function fitPhoto(
@@ -177,16 +116,15 @@ export function fitPhoto(
   seen: Silhouette | null = null,
 ): PhotoFit {
   // The body in the garment picture.
-  const { joints } = photo;
-  const from = between(joints.leftShoulder, joints.rightShoulder);
-  const fromHips = between(joints.leftHip, joints.rightHip);
-  const fromAcross = direction(joints.rightShoulder, joints.leftShoulder);
+  const { shoulders, hips: fromHipJoints, limbs } = photo;
+  const isTrousers = photo.sleeves === "legs";
+  const from = between(shoulders.left, shoulders.right);
+  const fromHips = between(fromHipJoints.left, fromHipJoints.right);
+  const fromAcross = direction(shoulders.right, shoulders.left);
   const fromDown: Point = { x: -fromAcross.y, y: fromAcross.x };
-  const fromWidth = distance(joints.leftShoulder, joints.rightShoulder);
+  const fromWidth = distance(shoulders.left, shoulders.right);
   const fromTorso = distance(from, fromHips);
-  const depthOf = (y: number) => (y - from.y) / fromTorso;
-  const hem = depthOf(photo.hemY);
-  const collar = ((photo.collarY - from.y) / fromWidth) as number;
+  const topDepth = photo.topY === null ? 0 : (photo.topY - from.y) / fromTorso;
 
   // The body of the visitor.
   const frame = readFrame(pose);
@@ -200,16 +138,25 @@ export function fitPhoto(
 
   // 1.1 is a regular fit, which is how the garments were photographed.
   const room = clamp(drawnWidth(garment, body) / 1.1, 0.88, 1.36);
-  const longest = isSeated(pose, frame) ? 1.12 / hem : Infinity;
-  const length = Math.min(
-    drawnLength(garment, body, width / torso) / usualLengths[garment.category],
-    longest,
-  );
+  const longest = isSeated(pose, frame) ? 1.12 / photo.hemDepth : Infinity;
+  // Garments are measured from the neck, which is higher than the joints.
+  const wanted = isTrousers
+    ? 1
+    : drawnLength(garment, body, width / torso) / (photo.hemDepth + 0.13);
+  // A top that is only a little shorter than the one underneath covers it.
+  const oldHem = seen?.hem ?? 0;
+  const toCover =
+    photo.hemDepth < 1.25 && oldHem > 1
+      ? clamp((oldHem + 0.04) / photo.hemDepth, 1, 1.24)
+      : 0;
+  const length = Math.min(Math.max(wanted, toCover), longest);
   /** Clothes are at least as wide as what the visitor is wearing. */
   const widths = (side: "left" | "right") => {
     const [chest, waist, hips] = photo.halves[side].map((half, i) => {
       const seenHalf = seen?.halves[side][i];
-      const needed = seenHalf ? clamp((seenHalf + 0.02) / half, 0.92, 1.28) : 1;
+      const needed = seenHalf
+        ? clamp((seenHalf + 0.02) / half, 0.92, isTrousers ? 1.1 : 1.28)
+        : 1;
       return Math.max(needed, 0.9 * room) * (1 + (room - 1) * 0.75);
     });
     // Hands often hide the hips, which are not much narrower than the waist.
@@ -228,17 +175,25 @@ export function fitPhoto(
   const [raiseLeft, raiseRight] = (["left", "right"] as const).map(
     (side, i) => {
       const seenHeight = seen?.shoulders[i];
-      return seenHeight
-        ? clamp(seenHeight + 0.01 - photo.shoulders[side], -0.06, 0.12)
+      const height = photo.shoulderHeight;
+      return seenHeight && height
+        ? clamp(seenHeight + 0.01 - height[side], -0.06, 0.12)
         : 0;
     },
   );
   // A higher collar underneath would show, so the new one rises to it.
-  const lift = clamp(collar - (seen?.collar ?? collar) + 0.015, 0, 0.12);
+  const collar =
+    photo.closedNeck && photo.collarY !== null
+      ? (photo.collarY - from.y) / fromWidth
+      : null;
+  const lift =
+    collar !== null && typeof seen?.collar === "number"
+      ? clamp(collar - seen.collar + 0.015, 0, 0.12)
+      : 0;
   const neckRoom = [0, 1].map((i) =>
-    photo.longSleeves
-      ? 1
-      : clamp((seen?.neck[i] ?? photo.neck) / photo.neck + 0.03, 0.65, 1.15),
+    photo.closedNeck
+      ? clamp((seen?.neck[i] ?? photo.neck) / photo.neck + 0.03, 0.65, 1.15)
+      : 1,
   );
   // Turned a little, the middle of the chest moves to that side.
   const turn = clamp(
@@ -247,9 +202,16 @@ export function fitPhoto(
     0.7,
   );
 
+  // Trousers begin under the hem of the top, wherever that is.
+  const newTop = clamp(oldHem ? oldHem - 0.15 : 0.94, 0.5, 1.1);
+
   const fitBody = (point: Point): Point => {
     const d = minus(point, from);
-    const depth = dot(d, fromDown) / fromTorso;
+    let depth = dot(d, fromDown) / fromTorso;
+    if (isTrousers && depth < CROTCH) {
+      const share = (depth - topDepth) / (CROTCH - topDepth);
+      depth = newTop + share * (CROTCH - newTop);
+    }
     let sideways = dot(d, fromAcross) / fromWidth;
     const inner = 1 - Math.min(Math.abs(sideways) / 0.55, 1) ** 2;
     sideways += turn * 0.16 * inner * smooth(-0.1, 0.25, depth);
@@ -298,22 +260,31 @@ export function fitPhoto(
     );
   };
 
-  const arm = (side: Side) => {
-    const [shoulder, elbow, wrist] = upperJoints(photo, side);
-    const real = readArm(pose, frame, side);
-    const start = fitBody(shoulder);
+  const limb = (side: Side) => {
+    if (!limbs) return fitBody;
+    const [root, middle, tip] = limbs[nameOf(side)];
+    const real = isTrousers ? readLeg(pose, side) : readArm(pose, frame, side);
+    const start = fitBody(root);
     const upper = direction(start, real.bend);
     const upperReach = Math.max(
       distance(start, real.bend),
-      distance(shoulder, elbow) * scale * 0.35,
+      distance(root, middle) * scale * 0.35,
     );
     const bend = add(start, upper, upperReach);
     const lower = direction(bend, real.end);
     const lowerReach = Math.max(
       distance(bend, real.end),
-      distance(elbow, wrist) * scale * 0.3,
+      distance(middle, tip) * scale * 0.3,
     );
-    const thick = scale * (0.96 + (room - 1) * 0.7);
+    const seenArm = seen?.arms[side === 1 ? 0 : 1];
+    const armHalf = photo.limbHalf?.[nameOf(side)];
+    // Legs are as wide as the seat that they come from.
+    const thick = isTrousers
+      ? scale * (side === 1 ? widthLeft : widthRight)(1)
+      : scale *
+        (0.96 + (room - 1) * 0.7) *
+        // Nor is a sleeve narrower than the arm inside it.
+        (seenArm && armHalf ? clamp((seenArm + 0.02) / armHalf, 1, 1.4) : 1);
 
     /** The same place on the visitor's bone. */
     const place = (
@@ -326,40 +297,59 @@ export function fitPhoto(
       y: base.y + way.y * along * reach + way.x * away * thick,
     });
     // A short sleeve reaches at least as far as the one underneath.
+    const isShort = photo.sleeves === "short";
     const oldSleeve = seen?.sleeves[side === 1 ? 0 : 1];
     const longer =
-      photo.longSleeves || !oldSleeve
-        ? 1
-        : clamp((oldSleeve + 0.03) / photo.sleeveEnd, 1, 1.4);
+      isShort && oldSleeve
+        ? clamp((oldSleeve + 0.03) / photo.limbEnd, 1, 1.4)
+        : 1;
+    // Cloth turns with an arm at once, but trousers share one seat.
+    const [holds, turns] = isTrousers ? [0.1, 0.75] : [-0.15, 0.42];
     return (point: Point): Point => {
-      const first = onBone(point, shoulder, elbow);
+      const first = onBone(point, root, middle);
       if (first.along > 0) first.along *= longer;
-      const second = onBone(point, elbow, wrist);
-      const onArm = between(
+      const second = onBone(point, middle, tip);
+      const onLimb = between(
         place(first, start, upper, upperReach),
         place(second, bend, lower, lowerReach),
-        photo.longSleeves ? smooth(-0.22, 0.22, second.along) : 0,
+        isShort ? 0 : smooth(-0.22, 0.22, second.along),
       );
-      return between(fitBody(point), onArm, smooth(-0.15, 0.42, first.along));
+      return between(fitBody(point), onLimb, smooth(holds, turns, first.along));
     };
   };
-  const left = arm(1);
-  const right = arm(-1);
+  const left = limb(1);
+  const right = limb(-1);
   return {
     body: fitBody,
     sleeve: (point, side) => (side === 1 ? left : right)(point),
     scale,
+    topEnds: isTrousers && oldHem ? ((oldHem - 0.07) * torso) / width : null,
   };
+}
+
+/** Knee and ankle, which is assumed below the knee when it is not visible. */
+function readLeg(pose: Pose, side: Side) {
+  const [hip, knee, ankle] =
+    side === 1
+      ? [pose.leftHip, pose.leftKnee, pose.leftAnkle]
+      : [pose.rightHip, pose.rightKnee, pose.rightAnkle];
+  const end = isVisible(ankle)
+    ? ankle
+    : add(knee, direction(hip, knee), distance(hip, knee) * 0.92);
+  return { bend: knee, end };
 }
 
 export type ArmPart = {
   from: Point;
   to: Point;
-  /** Skin inside this distance lies in front of the garment. */
+  /**
+   * Skin inside this distance lies in front of the garment. Behind the back
+   * the camera sees no skin, so nothing else has to be known.
+   */
   skin: number;
   /** So do long sleeves underneath, when the garment has short ones. */
   sleeve: number;
-  /** False behind the back, where the garment covers the arm. */
+  /** Sleeves underneath stay visible, but only in front of the body on top. */
   isInFront: boolean;
 };
 
@@ -376,27 +366,33 @@ export function armParts(
     const { shoulder, bend, end, wrist, hand } = arm;
     const front = { isInFront: isInFront(pose, arm) };
     const tip = add(hand, direction(wrist, hand), width * 0.16);
-    if (photo.longSleeves) {
+    if (photo.sleeves === "long") {
       return [
         { from: wrist, to: tip, skin: width * 0.24, sleeve: 0, ...front },
       ];
     }
     // With short sleeves underneath, clothes next to the arm are the old top.
-    const long =
-      typeof seen?.sleeves[side === 1 ? 0 : 1] === "number" ? 0 : width;
+    const hasShort = typeof seen?.sleeves[side === 1 ? 0 : 1] === "number";
+    const long = hasShort ? 0 : width;
+    const isBare = photo.sleeves === "none";
     return [
       {
-        from: between(shoulder, bend, 0.5),
+        from: between(shoulder, bend, isBare ? 0.05 : 0.5),
         to: bend,
         skin: width * 0.17,
-        sleeve: long * 0.1,
+        // Next to a garment without sleeves, the old ones stay visible.
+        sleeve: isBare
+          ? seen?.sleeves[side === 1 ? 0 : 1] === 0
+            ? 0
+            : width * 0.2
+          : long * 0.1,
         ...front,
       },
       {
         from: bend,
         to: end,
         skin: width * 0.17,
-        sleeve: long * 0.095,
+        sleeve: long * (isBare ? 0.12 : 0.095),
         ...front,
       },
       { from: end, to: tip, skin: width * 0.22, sleeve: 0, ...front },
@@ -404,11 +400,16 @@ export function armParts(
   });
 }
 
-/** Upper legs, so that trousers are not mistaken for an old top. */
-export function upperLegs(pose: Pose): [Point, Point][] {
+/**
+ * Upper legs, so that trousers are not mistaken for an old top. Trousers and
+ * long garments cover the old ones, except on the lap of a seated person.
+ */
+export function upperLegs(photo: GarmentPhoto, pose: Pose): [Point, Point][] {
   const { leftHip, rightHip, leftKnee, rightKnee } = pose;
-  if (!isVisible(leftHip, rightHip)) return [];
-  const { down, torso } = readFrame(pose);
+  const frame = readFrame(pose);
+  if (!isVisible(leftHip, rightHip) || photo.sleeves === "legs") return [];
+  if (photo.hemDepth > 1.25 && !isSeated(pose, frame)) return [];
+  const { down, torso } = frame;
   return [
     [leftHip, leftKnee],
     [rightHip, rightKnee],

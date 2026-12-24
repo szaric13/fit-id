@@ -37,7 +37,13 @@ in vec2 uv; out vec4 result;
 uniform sampler2D camera, person, clothesLight, bodyPart, sleevePart;
 uniform vec2 size, down, chest;
 uniform vec3 crop, color, light;
-uniform float unit, soft, inside, longSleeves, seed;
+uniform float unit, soft, inside, seed;
+// Yes or no: sleeves with cuffs, hands above everything, a neck that hides
+// what is underneath, a garment for the upper body, and one that replaces the
+// collar underneath.
+uniform float cuffs, armsOnTop, closedNeck, isTop, neckCare;
+// Where an old top over trousers ends, in units below the chest.
+uniform float topEnds;
 uniform vec4 arms[6];
 uniform vec3 reach[6];
 uniform vec4 legs[2];
@@ -99,7 +105,8 @@ vec4 nearest(vec2 p, bool wantsSkin) {
       break;
     }
   }
-  return hits > (wantsSkin ? 0.5 : 2.5) ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
+  // Between the legs of trousers it has to be a wide view.
+  return hits > (wantsSkin ? 0.5 : mix(5.5, 2.5, isTop)) ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
 }
 
 void main() {
@@ -124,8 +131,8 @@ void main() {
     float d = near(p, arms[i]);
     // With long sleeves this is a hand, which begins at the cuff.
     vec2 way = normalize(arms[i].zw - arms[i].xy + 0.001);
-    float past = mix(1.0, smoothstep(-0.02, 0.02, dot(p - arms[i].xy, way) / unit), longSleeves);
-    armSkin = max(armSkin, (1.0 - smoothstep(reach[i].x * 0.85, reach[i].x, d)) * past * reach[i].z);
+    float past = mix(1.0, smoothstep(-0.02, 0.02, dot(p - arms[i].xy, way) / unit), cuffs);
+    armSkin = max(armSkin, (1.0 - smoothstep(reach[i].x * 0.85, reach[i].x, d)) * past);
     armShade = max(armShade, 1.0 - smoothstep(reach[i].x, reach[i].x * 1.5, d));
     if (reach[i].y <= 0.0) continue;
     armSleeve = max(armSleeve, (1.0 - smoothstep(reach[i].y * 0.85, reach[i].y, d)) * reach[i].z);
@@ -144,16 +151,16 @@ void main() {
   // Old clothes that stick out give way to what is behind them. Between arm
   // and body nothing else is visible, so there the garment grows over them.
   float leg = legReach > 0.0 ? min(near(p, legs[0]), near(p, legs[1])) / legReach : 2.0;
-  float isTop = smoothstep(0.85, 1.0, leg);
-  float byBody = beside(body) * (1.0 - armOld) * isTop;
-  float bySleeve = beside(sleeve) * isTop;
+  float notLeg = smoothstep(0.85, 1.0, leg);
+  float byBody = beside(body) * (1.0 - armOld) * notLeg;
+  float bySleeve = beside(sleeve) * notLeg;
   float inOpening = opening * (1.0 - bodyCover);
   // Collars of old clothes stand up next to the neck.
   vec2 fromChest = (p - chest) / unit;
   float below = dot(fromChest, down);
   float sideways = abs(dot(fromChest, vec2(-down.y, down.x)));
-  float byNeck = step(-0.9, below) * step(below, -0.02) * step(sideways, 0.5);
-  float rest = old * max(max(byBody, bySleeve), byNeck) * (1.0 - longSleeves * inOpening);
+  float byNeck = step(-0.9, below) * step(below, -0.02) * step(sideways, 0.5) * neckCare;
+  float rest = old * max(max(byBody, bySleeve), byNeck) * (1.0 - (1.0 - closedNeck) * inOpening);
   float more = 0.0, neck = 0.0;
   // At the waist the old outline is the body itself, and the garment follows it.
   bool atWaist = below > 0.35 && body.g > sleeve.g && inOpening < 0.5;
@@ -189,16 +196,19 @@ void main() {
   float shade = room * (1.0 - 0.32 * underChin) * (1.0 - 0.3 * underHand * armShade);
 
   vec3 picture = seen * (1.0 - 0.38 * underHem * anyone * (1.0 - bare));
-  picture = mix(picture, cloth(inside * 0.843, 1.0), opening * (1.0 - max(max(face, max(skin, neck)), old * longSleeves)));
+  picture = mix(picture, cloth(inside * 0.843, 1.0), opening * (1.0 - max(max(face, max(skin, neck)), old * (1.0 - closedNeck))));
   picture = mix(picture, cloth(moreFabric, shade), more);
   picture = mix(picture, cloth(body.r, shade * (1.0 - 0.24 * underSleeve)), bodyCover);
-  picture = mix(picture, seen, bare * (1.0 - longSleeves));
+  picture = mix(picture, seen, bare * (1.0 - armsOnTop));
   picture = mix(picture, cloth(sleeve.r, shade), max(sleeveCover, sleeveMore));
-  picture = mix(picture, seen, bare * longSleeves);
+  picture = mix(picture, seen, bare * armsOnTop);
+  // An untucked top hangs over the trousers.
+  float hanging = oldInside * step(below, topEnds) * (1.0 - isTop);
+  picture = mix(picture, texture(camera, uv).rgb, hanging);
   picture = mix(picture, seen, face);
 
   // The same faint noise as in a camera picture.
-  float worn = max(max(bodyCover, more), max(sleeveCover, sleeveMore)) * (1.0 - face) * (1.0 - bare);
+  float worn = max(max(bodyCover, more), max(sleeveCover, sleeveMore)) * (1.0 - face) * (1.0 - bare) * (1.0 - hanging);
   picture += (hash(p) - 0.5) * 0.022 * worn;
   result = vec4(picture, 1.0);
 }`;

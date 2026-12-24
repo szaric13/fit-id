@@ -1,6 +1,11 @@
 import type { Point, Pose } from "@/lib/live-try-on/pose";
 import { MASK_SIZE, type PersonMask } from "@/lib/live-try-on/person-mask";
-import { readArm, readFrame, type Side } from "@/lib/live-try-on/shape";
+import {
+  isVisible,
+  readArm,
+  readFrame,
+  type Side,
+} from "@/lib/live-try-on/shape";
 
 /** What the mask says about the body, in shoulder joint distances. */
 export type Silhouette = {
@@ -16,8 +21,12 @@ export type Silhouette = {
   shoulders: [number | null, number | null];
   /** Where the clothes begin below the neck, measured from the shoulders. */
   collar: number | null;
+  /** Where the old top ends, when 1 is at the hips. */
+  hem: number | null;
   /** From the middle to the left and right side of the neck. */
   neck: [number | null, number | null];
+  /** From the middle of the left and right upper arm to its outer edge. */
+  arms: [number | null, number | null];
   /**
    * Where short sleeves end on the left and right upper arm, from 0 to 1. Null
    * stands for long sleeves.
@@ -27,6 +36,8 @@ export type Silhouette = {
 
 /** Shares of the way from the shoulders to the hips. */
 export const SILHOUETTE_ROWS = [0.3, 0.65, 1] as const;
+/** Where the upper arm is measured, from shoulder to elbow. */
+const ARM_AT = 0.55;
 /** Halfway between neck and arm, in shoulder joint distances. */
 export const SHOULDER_AT = 0.36;
 const FACE = 0;
@@ -123,6 +134,34 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
   };
   const neck: Silhouette["neck"] = [neckSide(1), neckSide(-1)];
 
+  const arms = ([1, -1] as const).map((side) => {
+    const { shoulder, bend } = readArm(pose, frame, side);
+    const length = Math.hypot(bend.x - shoulder.x, bend.y - shoulder.y);
+    if (length < width * 0.3) return null;
+    const middle = {
+      x: shoulder.x + (bend.x - shoulder.x) * ARM_AT,
+      y: shoulder.y + (bend.y - shoulder.y) * ARM_AT,
+    };
+    // Away from the body, also when the arm is raised.
+    const outward = {
+      x: ((bend.y - shoulder.y) / length) * side,
+      y: (-(bend.x - shoulder.x) / length) * side,
+    };
+    const isArm = (out: number) => {
+      const point = {
+        x: middle.x + outward.x * out,
+        y: middle.y + outward.y * out,
+      };
+      return (
+        Math.max(value(point, SKIN) ?? 0, value(point, CLOTHES) ?? 0) > 128
+      );
+    };
+    if (!isArm(0)) return null;
+    let out = 0;
+    while (out < width * 0.4 && isArm(out)) out += step;
+    return out < width * 0.38 ? out / width : null;
+  }) as Silhouette["arms"];
+
   const sleeves = ([1, -1] as const).map((side) => {
     const { shoulder, bend } = readArm(pose, frame, side);
     let last: number | null = null;
@@ -137,7 +176,62 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
     // No skin until the elbow: these are long sleeves.
     return null;
   }) as Silhouette["sleeves"];
-  return { halves, shoulders, collar, neck, sleeves };
+  return {
+    halves,
+    shoulders,
+    collar,
+    hem: findHem(mask, pose),
+    neck,
+    arms,
+    sleeves,
+  };
+}
+
+/** Colors have to differ by this much where a top meets the trousers. */
+const HEM_CONTRAST = 42;
+
+/**
+ * Looks for the line between top and trousers: the height at which the clothes
+ * above and below differ the most. Wide bands keep stripes from being found.
+ */
+function findHem({ crop, pixels, colors }: PersonMask, pose: Pose) {
+  if (!isVisible(pose.leftHip, pose.rightHip)) return null;
+  const { at, width, torso } = readFrame(pose);
+  const step = 0.02;
+  const band = 6;
+  const rows: (number[] | null)[] = [];
+  for (let depth = 0.62; depth <= 1.5; depth += step) {
+    const sum = [0, 0, 0];
+    let count = 0;
+    for (let sideways = -0.28; sideways <= 0.28; sideways += 0.04) {
+      const { x, y } = at(sideways * width, depth * torso);
+      const column = Math.floor(((x - crop.x) / crop.side) * MASK_SIZE);
+      const row = Math.floor(((y - crop.y) / crop.side) * MASK_SIZE);
+      if (column < 0 || row < 0 || column >= MASK_SIZE || row >= MASK_SIZE) {
+        continue;
+      }
+      const index = (row * MASK_SIZE + column) * 4;
+      if (pixels[index + CLOTHES] < 160) continue;
+      sum.forEach((_, i) => (sum[i] += colors[index + i]));
+      count += 1;
+    }
+    rows.push(count >= 5 ? sum.map((value) => value / count) : null);
+  }
+  const mean = (from: number) => {
+    const part = rows.slice(from, from + band).filter((row) => row !== null);
+    if (part.length < band - 1) return null;
+    return [0, 1, 2].map(
+      (i) => part.reduce((sum, row) => sum + row[i], 0) / part.length,
+    );
+  };
+  let best = { contrast: HEM_CONTRAST, depth: null as number | null };
+  for (let i = band; i + band <= rows.length; i += 1) {
+    const [above, below] = [mean(i - band), mean(i)];
+    if (!above || !below) continue;
+    const contrast = Math.hypot(...above.map((value, c) => value - below[c]));
+    if (contrast > best.contrast) best = { contrast, depth: 0.62 + i * step };
+  }
+  return best.depth;
 }
 
 /** Follows changes slowly, because a body does not change its width. */
@@ -157,7 +251,9 @@ export function smoothSilhouette(
     },
     shoulders: followAll(previous.shoulders, next.shoulders),
     collar: follow(previous.collar, next.collar),
+    hem: follow(previous.hem, next.hem),
     neck: followAll(previous.neck, next.neck),
+    arms: followAll(previous.arms, next.arms),
     sleeves: followAll(previous.sleeves, next.sleeves),
   };
 }

@@ -1,10 +1,13 @@
 import { LIGHT_SIZE, MASK_SIZE } from "@/lib/live-try-on/person-mask";
 import type { PersonMask } from "@/lib/live-try-on/person-mask";
 import {
-  careAround,
   garmentPhotos,
-  type ArmPart,
+  type GarmentPhoto,
   type GarmentPhotoName,
+} from "@/lib/live-try-on/garments";
+import {
+  careAround,
+  type ArmPart,
   type PhotoFit,
 } from "@/lib/live-try-on/photo-fit";
 import type { Point } from "@/lib/live-try-on/pose";
@@ -28,10 +31,12 @@ const MAX_ARMS = 6;
 
 /** The corners of a net over the picture, and the triangles between them. */
 function net(name: GarmentPhotoName, side?: Side) {
-  const [columns, rows] = side ? [14, 30] : [26, 30];
-  // The sleeve on the left of the picture belongs to the wearer's right arm.
-  const from = side === 1 ? 0.6 : 0;
-  const to = side === -1 ? 0.4 : 1;
+  const photo: GarmentPhoto = garmentPhotos[name];
+  const [columns, rows] = side ? [18, 34] : [26, 34];
+  // The right arm of the wearer is on the left of the picture.
+  const middle = (photo.hips.left.x + photo.hips.right.x) / 2;
+  const from = side === 1 ? middle : 0;
+  const to = side === -1 ? middle : 1;
   const points: Point[] = [];
   const corners: number[] = [];
   for (let row = 0; row <= rows; row += 1) {
@@ -44,7 +49,6 @@ function net(name: GarmentPhotoName, side?: Side) {
       corners.push(first, first + 1, below, below, first + 1, below + 1);
     }
   }
-  const photo = garmentPhotos[name];
   return {
     side,
     points,
@@ -204,7 +208,12 @@ export function createPhotoLayer(): PhotoLayer | null {
     load(name) {
       if (pictures.has(name)) return;
       pictures.set(name, null);
-      nets.set(name, [net(name), net(name, -1), net(name, 1)]);
+      nets.set(
+        name,
+        garmentPhotos[name].limbs
+          ? [net(name), net(name, -1), net(name, 1)]
+          : [net(name)],
+      );
       const image = new Image();
       image.src = garmentPhotos[name].src;
       image.decode().then(
@@ -238,7 +247,7 @@ export function createPhotoLayer(): PhotoLayer | null {
     render(name, look) {
       const { width, height } = look.size;
       const { fit, mask, unit } = look;
-      const photo = garmentPhotos[name];
+      const photo: GarmentPhoto = garmentPhotos[name];
       gl.activeTexture(gl.TEXTURE0);
       resize(width, height);
       gl.viewport(0, 0, width, height);
@@ -343,7 +352,15 @@ export function createPhotoLayer(): PhotoLayer | null {
       set("unit", unit);
       set("soft", Math.min(0.9 / (2 * EDGE_REACH * fit.scale), 0.2));
       set("inside", photo.inside);
-      set("longSleeves", photo.longSleeves ? 1 : 0);
+      const flags = {
+        cuffs: photo.sleeves === "long",
+        armsOnTop: photo.sleeves === "long" || photo.sleeves === "legs",
+        closedNeck: photo.closedNeck,
+        isTop: photo.sleeves !== "legs",
+        neckCare: photo.sleeves !== "legs" && photo.sleeves !== "none",
+      };
+      for (const [key, value] of Object.entries(flags)) set(key, value ? 1 : 0);
+      set("topEnds", fit.topEnds ?? -10);
       set("seed", Math.random() * 10);
       const lines = new Float32Array(MAX_ARMS * 4);
       const reach = new Float32Array(MAX_ARMS * 3);
