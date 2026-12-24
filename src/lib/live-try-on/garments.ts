@@ -211,7 +211,7 @@ export const garmentPhotos = {
     hemDepth: 2.448,
     collarY: 0.0987,
     neck: 0.24,
-    closedNeck: true,
+    closedNeck: false,
     halves: { left: [0.424, 0.436, 0.544], right: [0.442, 0.449, 0.617] },
     shoulderHeight: { left: 0.157, right: 0.184 },
     inside: 0.45,
