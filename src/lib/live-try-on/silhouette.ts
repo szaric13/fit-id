@@ -53,6 +53,42 @@ const PERSON = 3;
 /** Turned further than this, an arm hangs in front of the body. */
 const SIDEWAYS = 0.6;
 
+/**
+ * Whether an arm is in front of the body at these heights, measured from the
+ * shoulders. The outline then belongs to the arm and says nothing.
+ */
+function isCovered(pose: Pose, from: number, to: number, halfWidth: number) {
+  const frame = readFrame(pose);
+  const { top, across, down } = frame;
+  return ([1, -1] as const).some((side) => {
+    const { shoulder, bend, end, wrist, hand, seen } = readArm(
+      pose,
+      frame,
+      side,
+    );
+    if (!seen) return false;
+    const tip = {
+      x: hand.x + (hand.x - wrist.x) * 0.8,
+      y: hand.y + (hand.y - wrist.y) * 0.8,
+    };
+    return [
+      [shoulder, bend],
+      [bend, end],
+      [end, tip],
+    ].some(([a, b], part) =>
+      [0.2, 0.4, 0.6, 0.8, 1].some((share) => {
+        // The upper arm begins at the body.
+        if (part === 0 && share < 0.5) return false;
+        const x = a.x + (b.x - a.x) * share - top.x;
+        const y = a.y + (b.y - a.y) * share - top.y;
+        const below = x * down.x + y * down.y;
+        const sideways = Math.abs(x * across.x + y * across.y);
+        return below > from && below < to && sideways < halfWidth;
+      }),
+    );
+  });
+}
+
 export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
   const frame = readFrame(pose);
   const { at, width, torso, top, across, down, lean } = frame;
@@ -77,6 +113,11 @@ export function readSilhouette(mask: PersonMask, pose: Pose): Silhouette {
         if (person === null) return null;
         if (person < 128) return out > width * 0.1 ? out : null;
       }
+      return null;
+    }
+    if (
+      isCovered(pose, below - width * 0.16, below + width * 0.16, width * 0.5)
+    ) {
       return null;
     }
     const { shoulder, bend, end } = readArm(pose, frame, side);
@@ -216,7 +257,14 @@ const HEM_CONTRAST = 42;
  */
 function findHem({ crop, pixels, colors }: PersonMask, pose: Pose) {
   if (!colors || !isVisible(pose.leftHip, pose.rightHip)) return null;
-  const { at, width, torso } = readFrame(pose);
+  const { at, width, torso, lean } = readFrame(pose);
+  // An arm in front of the hem would be taken for one.
+  if (
+    Math.abs(lean) < SIDEWAYS &&
+    isCovered(pose, torso * 0.55, torso * 1.5, width * 0.36)
+  ) {
+    return null;
+  }
   const step = 0.02;
   const band = 6;
   const rows: (number[] | null)[] = [];
@@ -267,10 +315,12 @@ function findHem({ crop, pixels, colors }: PersonMask, pose: Pose) {
 export function smoothSilhouette(
   previous: Silhouette | null,
   next: Silhouette,
+  /** How much a new outline counts, from 0 to 1. */
+  weight = 0.25,
 ): Silhouette {
   if (!previous) return next;
   const turned = Math.abs(next.lean - previous.lean);
-  const speed = Math.min(0.25 + turned * 2, 1);
+  const speed = Math.min(weight + turned * 2, 1);
   const follow = (from: number | null, to: number | null) =>
     from === null ? to : to === null ? from : from + (to - from) * speed;
   const followAll = <T extends (number | null)[]>(from: T, to: T) =>

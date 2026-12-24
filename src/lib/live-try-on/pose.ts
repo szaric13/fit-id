@@ -1,6 +1,6 @@
 export type Point = { x: number; y: number };
 export type Joint = Point & {
-  /** Distance from the camera, smaller is closer. In image widths. */
+  /** Distance from the camera, smaller is closer. */
   z: number;
   visibility: number;
 };
@@ -65,7 +65,7 @@ const trunk: JointName[] = [
 function readTurn(
   world: Omit<Joint, "visibility">[],
   pixels: (name: JointName) => Point,
-): Turn {
+): { turn: Turn; perMeter: number } {
   const meters = (name: JointName) => world[jointIndexes[name]];
   const left = meters("leftShoulder");
   const right = meters("rightShoulder");
@@ -81,9 +81,13 @@ function readTurn(
     left.y - right.y,
     left.z - right.z,
   );
+  const perMeter = spread(pixels) / (spread(meters) || 1);
   return {
-    angle: Math.atan2(left.z - right.z, left.x - right.x),
-    width: (apart * spread(pixels)) / (spread(meters) || 1),
+    turn: {
+      angle: Math.atan2(left.z - right.z, left.x - right.x),
+      width: apart * perMeter,
+    },
+    perMeter,
   };
 }
 
@@ -99,7 +103,12 @@ export function readPose(
     const { x, y, z, visibility } = landmarks[jointIndexes[name]];
     return { x: x * width, y: y * height, z: z * width, visibility };
   };
-  return mapPose(read, world && readTurn(world, read));
+  if (!world) return mapPose(read);
+  const { turn, perMeter } = readTurn(world, read);
+  return mapPose(
+    (name) => ({ ...read(name), z: world[jointIndexes[name]].z * perMeter }),
+    turn,
+  );
 }
 
 export const distance = (a: Point, b: Point) =>
@@ -144,11 +153,18 @@ function smoothTurn(from: Turn | undefined, to: Turn | undefined) {
 /**
  * The pose with left and right as the camera sees them, and whether it sees
  * the back. A back then fits a picture of a back like a front fits a front.
- * The angle that remains is at most a quarter turn.
+ * The angle that remains is about a quarter turn at most.
  */
-export function asSeen(pose: Pose): { pose: Pose; fromBehind: boolean } {
+export function asSeen(
+  pose: Pose,
+  /** Keeps the side that was seen before, until the other one is clear. */
+  wasBehind?: boolean,
+): { pose: Pose; fromBehind: boolean } {
   const { turn } = pose;
-  if (!turn || Math.cos(turn.angle) >= 0) return { pose, fromBehind: false };
+  const border = wasBehind === undefined ? 0 : wasBehind ? 0.14 : -0.14;
+  if (!turn || Math.cos(turn.angle) >= border) {
+    return { pose, fromBehind: false };
+  }
   const other = (name: JointName) =>
     (name.startsWith("left")
       ? name.replace("left", "right")

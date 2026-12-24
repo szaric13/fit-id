@@ -1,17 +1,18 @@
 /**
  * How much work goes into one picture, from the best look to the fastest.
- * `side` is the longest side in pixels, and the mask of the person is made for
- * every picture, for every second one, and so on.
+ * `side` is the longest side in pixels. The outline of the person is made for
+ * every picture as long as possible, because an older one never fits exactly
+ * while someone moves.
  */
 export const levels = [
   { side: 960, maskEvery: 1 },
-  { side: 960, maskEvery: 2 },
-  { side: 720, maskEvery: 2 },
-  { side: 540, maskEvery: 3 },
+  { side: 720, maskEvery: 1 },
+  { side: 540, maskEvery: 1 },
+  { side: 540, maskEvery: 2 },
 ] as const;
 
-/** A camera makes 30 pictures per second, which leaves 33 ms for each. */
-const TOO_LONG = 28;
+/** At 25 pictures per second, movement still looks smooth. */
+const TOO_LONG = 40;
 /** The first pictures after a change also prepare things. */
 const WARM_UP = 5;
 const SAMPLES = 15;

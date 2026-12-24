@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { colorFor } from "@/lib/live-try-on/colors";
 import { drawFrame } from "@/lib/live-try-on/draw";
+import { createFollower } from "@/lib/live-try-on/follower";
 import type { LiveBody } from "@/lib/live-try-on/fit";
 import {
   garmentBacks,
@@ -19,13 +20,6 @@ import {
   type GarmentPhoto,
 } from "@/lib/live-try-on/garments";
 import { createLightReader } from "@/lib/live-try-on/light";
-import {
-  cropAround,
-  followBody,
-  steadyCrop,
-  type Crop,
-  type PersonMask,
-} from "@/lib/live-try-on/person-mask";
 import {
   armParts,
   fitPhoto,
@@ -37,12 +31,7 @@ import {
   type PhotoLayer,
 } from "@/lib/live-try-on/photo-layer";
 import { createPace } from "@/lib/live-try-on/pace";
-import {
-  asSeen,
-  readPose,
-  smoothPose,
-  type Pose,
-} from "@/lib/live-try-on/pose";
+import { readPose } from "@/lib/live-try-on/pose";
 import {
   loadPersonReader,
   loadPoseReader,
@@ -51,11 +40,6 @@ import {
 } from "@/lib/live-try-on/pose-model";
 import type { LiveProduct } from "@/lib/live-try-on/products";
 import { garmentShape, readFrame } from "@/lib/live-try-on/shape";
-import {
-  readSilhouette,
-  smoothSilhouette,
-  type Silhouette,
-} from "@/lib/live-try-on/silhouette";
 
 const hints = {
   person: "Step into the picture.",
@@ -68,13 +52,8 @@ type Hint = keyof typeof hints;
 /** Frames in a row before a hint appears, so that it does not flicker. */
 const HINT_AFTER = 12;
 const TIMER_SECONDS = 5;
-/** About 15 degrees, in either direction. */
-const hasTurned = (from: number, to: number) =>
-  Math.abs(Math.sin((to - from) / 2)) > 0.13;
 /** A device that needs longer than this many milliseconds gets breaks. */
 const NEEDS_BREAKS = 45;
-/** A mask that takes longer than this many milliseconds is used repeatedly. */
-const SLOW_MASK = 90;
 
 type LiveMirrorProps = {
   products: LiveProduct[];
@@ -183,20 +162,11 @@ export function LiveMirror({
     let frame = 0;
     let lastTime = -1;
     let restUntil = 0;
-    let crop: Crop | null = null;
-    let silhouette: Silhouette | null = null;
-    /** The latest mask, where the body was then, and when to look again. */
-    let known: {
-      mask: PersonMask;
-      place: ReturnType<typeof readFrame>;
-      until: number;
-    } | null = null;
+    const follower = createFollower();
+    let view: ReturnType<typeof follower.see> = null;
     const readLight = createLightReader();
     const pace = createPace();
-    let sinceMask = 0;
     const took = { body: 0, person: 0, shown: 0, since: performance.now() };
-    let exact: Pose | null = null;
-    let calm: Pose | null = null;
     let waiting: Hint | null = null;
     let waited = 0;
     let lastShows = "";
@@ -215,9 +185,7 @@ export function LiveMirror({
         canvas.width = width;
         canvas.height = height;
         // Positions were measured in the old size.
-        calm = null;
-        crop = null;
-        known = null;
+        follower.reset();
       }
       const reader = readerRef.current;
       if (!reader) {
@@ -233,12 +201,11 @@ export function LiveMirror({
         const { landmarks, world, took: time } = reader.read(video);
         took.body = time;
         restUntil = time > NEEDS_BREAKS ? performance.now() + time : 0;
-        exact = landmarks ? readPose(landmarks, width, height, world) : null;
-        calm = exact && smoothPose(calm, exact);
-        if (!exact) known = null;
+        view = follower.see(
+          landmarks ? readPose(landmarks, width, height, world) : null,
+        );
       }
       const current = latest.current;
-      const view = calm && asSeen(calm);
       const pose = view && view.pose;
       const result = pose
         ? garmentShape(
@@ -268,9 +235,6 @@ export function LiveMirror({
       if (isLoading) {
         drawFrame(context, video, size, null);
       } else if (
-        exact &&
-        view &&
-        pose &&
         result?.visible &&
         fabric &&
         layer &&
@@ -282,13 +246,27 @@ export function LiveMirror({
         // Otherwise it would swim behind a moving person.
         if (!looks) return;
         const started = performance.now();
-        const [front, back]: GarmentPhoto[] = [
+        const followed = follower.look(
+          (crop) => {
+            const seen = person.read(video, crop, size);
+            took.person = seen.took;
+            return seen;
+          },
+          {
+            now: started,
+            every: pace.now.maskEvery,
+            withLegs: garmentPhotos[fabric].hemDepth > 1.25,
+            size,
+          },
+        );
+        if (!followed) return;
+        const { pose, fromBehind, mask, silhouette } = followed;
+        const { top: chest, width: unit, down } = readFrame(pose);
+        const both: GarmentPhoto[] = [
           garmentPhotos[fabric],
           garmentBacks[fabric],
         ];
-        const [photo, otherPhoto] = view.fromBehind
-          ? [back, front]
-          : [front, back];
+        const [photo, otherPhoto] = fromBehind ? both.reverse() : both;
         const fitted = (which: GarmentPhoto, seenSide?: PhotoFit) =>
           fitPhoto(
             which,
@@ -298,37 +276,11 @@ export function LiveMirror({
             silhouette,
             seenSide,
           );
-        const { top: chest, width: unit, down } = readFrame(pose);
-        // Not the calmed pose, which stays behind a little.
-        const place = readFrame(exact);
-        sinceMask += 1;
-        // While someone turns, an older outline shows arms where none are. A slow
-        // device still gets its breaks, or the page would freeze.
-        const isOld =
-          !known ||
-          sinceMask >= pace.now.maskEvery ||
-          hasTurned(known.place.lean, place.lean);
-        if (!known || (isOld && started >= known.until)) {
-          sinceMask = 0;
-          crop = steadyCrop(
-            crop,
-            cropAround(pose, size, photo.hemDepth > 1.25),
-          );
-          const { mask, took: time } = person.read(video, crop, size);
-          took.person = time;
-          silhouette = smoothSilhouette(silhouette, readSilhouette(mask, pose));
-          const pause = time > SLOW_MASK ? time * 1.5 : 0;
-          known = { mask, place, until: performance.now() + pause };
-        }
-        const mask = {
-          ...known.mask,
-          crop: followBody(known.mask.crop, known.place, place),
-        };
         const fit = fitted(photo);
         const worn = layer.render(fabric, {
           camera: video,
           size,
-          fromBehind: view.fromBehind,
+          fromBehind,
           fit,
           otherFit: fitted(otherPhoto, fit),
           mask,

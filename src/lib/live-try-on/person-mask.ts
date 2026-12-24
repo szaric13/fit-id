@@ -191,15 +191,15 @@ export function createMaskReader(segmenter: ImageSegmenter): MaskReader {
       );
       const now = performance.now();
       const result = segmenter.segmentForVideo(small, now);
-      const [, hair, skin, face, clothes, others] = result.confidenceMasks!.map(
-        // The background is what the others leave over.
-        (mask, i) => (i === 0 ? null : mask.getAsFloat32Array()),
-      ) as [null, ...Float32Array[]];
+      // Reading a mask takes time, and skin is what the others leave over.
+      const [background, hair, face, clothes] = [0, 1, 3, 4].map((i) =>
+        result.confidenceMasks![i].getAsFloat32Array(),
+      );
       result.close();
       const pixels = new Uint8Array(MASK_SIZE * MASK_SIZE * 4);
       for (let i = 0; i < MASK_SIZE * MASK_SIZE; i += 1) {
         const head = hair[i] + face[i];
-        const bare = skin[i] + others[i];
+        const bare = Math.max(1 - background[i] - head - clothes[i], 0);
         pixels[i * 4] = head * 255;
         pixels[i * 4 + 1] = bare * 255;
         pixels[i * 4 + 2] = clothes[i] * 255;
