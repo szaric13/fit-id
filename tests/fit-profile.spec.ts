@@ -15,6 +15,11 @@ async function saveChest(page: Page, value: string, unit = "cm") {
   await page.getByLabel(`Chest (${unit})`).fill(value);
   await page.getByLabel("How did you measure?").selectOption("high");
   await page.getByRole("button", { name: "Save chest" }).click();
+  // Waits for the answer itself. On a busy machine it can take a while, and
+  // any other message then shows up in the report.
+  await expect(
+    page.getByRole("region").filter({ hasText: "How did you measure?" }),
+  ).toContainText("Saved.", { timeout: 15_000 });
 }
 
 test("profile and measurements are still there after logging back in", async ({
