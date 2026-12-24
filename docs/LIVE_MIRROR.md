@@ -44,12 +44,13 @@ Slika u `public/garments` ima šest kvadrata u nijansama sive:
 
 - Maske čuvaju **udaljenost do ivice**: polovina sive je sama ivica. Zato su čuvane bez gubitaka.
 - Boja se dodaje pri crtanju, pa jedna slika služi za sve boje.
-- `photoFor` određuje sliku po kategoriji: majica, košulja, džemper, duks („hoodie“ ili „hooded“ u nazivu), kaput, haljina i pantalone. Zato rolka ili trenč izgledaju kao osnovni džemper i kaput. To piše i na stranici.
+- `photoFor` određuje sliku po kategoriji: majica, košulja, džemper, duks („hoodie“ ili „hooded“ u nazivu), kaput, haljina, ravne i široke pantalone („wide“ u nazivu). Zato rolka ili trenč izgledaju kao osnovni džemper i kaput. To piše i na stranici.
 - **Pantalone** prate kukove, kolena i članke. Počinju ispod stare majice, čiji kraj se prepoznaje po promeni boje. Dok korisnik sedi, stranica ga zamoli da ustane.
 - **Kaput i haljina bez rukava** ostavljaju vidljivo ono što je ispod: u izrezu kaputa i na ramenima.
 - Nova slika dobija nov broj u nazivu, jer pregledač staru čuva godinu dana.
 - Kada WebGL 2 ne radi ili se nešto ne učita, prikazuje se crtež, i to piše na stranici.
-- **Spor uređaj:** maska se računa ređe, a između se pomera zajedno sa telom. Slika je najviše 960 tačaka po dužoj strani.
+- **Brzina:** svaka slika mora da stane u oko 33 ms, jer kamera daje 30 slika u sekundi. `pace.ts` meri koliko stvarno traje. Ako uređaj ne stiže, prvo se maska računa za svaku drugu sliku (između se pomera sa telom), pa se smanjuje rezolucija: 960, 720, 540 tačaka. Kvalitet se ne vraća nazad, jer slika koja menja oštrinu smeta više.
+- **Merenje na telefonu:** `/app/try-on/live?speed=1` ispod slike ispisuje broj slika u sekundi i trajanje svakog koraka.
 
 ## Privatnost
 
