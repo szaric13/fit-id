@@ -19,6 +19,8 @@ Stranica `/app/try-on/live`. Korisnik stane pred kameru, a odeća prati njegovo 
 | `shape.ts` | Oblik šest kategorija odeće |
 | `person-mask.ts` | AI maska: šta je kosa i lice, koža, odeća i pozadina |
 | `silhouette.ts` | Širina tela, okovratnik i dužina starih rukava, iz maske |
+| `follower.ts` | Praćenje osobe od slike do slike: zglobovi, obris i okret |
+| `arms.ts` | Poravnavanje ruku prema obrisu i pomeranje starog obrisa sa rukama |
 | `photo-fit.ts` | Premeštanje odeće sa tela na slici na telo korisnika |
 | `photo-layer.ts`, `shaders.ts` | Sastavljanje slike na grafičkoj kartici (WebGL 2) |
 | `light.ts` | Svetlo i nijansa prostorije na odeći |
@@ -49,7 +51,7 @@ Slika u `public/garments` ima šest kvadrata u nijansama sive:
 - **Kaput i haljina bez rukava** ostavljaju vidljivo ono što je ispod: u izrezu kaputa i na ramenima.
 - Nova slika dobija nov broj u nazivu, jer pregledač staru čuva godinu dana.
 - Kada WebGL 2 ne radi ili se nešto ne učita, prikazuje se crtež, i to piše na stranici.
-- **Brzina:** svaka slika mora da stane u oko 33 ms, jer kamera daje 30 slika u sekundi. `pace.ts` meri koliko stvarno traje. Ako uređaj ne stiže, prvo se maska računa za svaku drugu sliku (između se pomera sa telom), pa se smanjuje rezolucija: 960, 720, 540 tačaka. Kvalitet se ne vraća nazad, jer slika koja menja oštrinu smeta više.
+- **Brzina:** `pace.ts` meri koliko traje jedna slika. Ako traje duže od 40 ms, posao se smanjuje, kao što piše u delu „Pokret“. Kvalitet se ne vraća nazad, jer slika koja menja oštrinu smeta više.
 - **Merenje na telefonu:** `/app/try-on/live?speed=1` ispod slike ispisuje broj slika u sekundi i trajanje svakog koraka.
 
 ## Okretanje
@@ -61,6 +63,19 @@ Kad se osoba okrene, okreće se i odeća, a otpozadi se vidi prava poleđina.
 3. **Telo je odozgo elipsa.** Tkanina klizi oko nje (`spot` u `photo-fit.ts`), a sa druge ivice se pojavljuje suprotna strana. Obe strane dele istu širinu i porub, da se između njih ne vidi pukotina.
 4. **Ruke i noge:** bliža ide preko tela, dalja iza njega.
 5. Iz profila se širina meri po obrisu cele osobe, jer ruka zaklanja trup.
+
+## Pokret
+
+Odeća i obris moraju da pripadaju istoj slici, inače iza ruke ostaju rupe i stara odeća.
+
+- **Obris se računa za svaku sliku.** Ako uređaj ne stiže 25 slika u sekundi, prvo se smanjuje rezolucija (960, 720, 540), a tek na kraju se obris računa za svaku drugu.
+- **Stariji obris se pomera**: telo sa telom, a svaki deo ruke za sebe (`moveMask`).
+- **Ruke se poravnavaju prema obrisu** (`readArmShifts`), jer model kasni za brzom rukom i promaši lakat.
+- **Koža ruke** ispred odeće traži se i dalje od linije modela, ali samo kad na toj liniji nema kože (`armSkin`). Inače bi se video i go stomak.
+- **Širina trupa** se ne meri dok je ruka ispred njega, da odeća ne „diše“.
+- **Ruka iza tela** ne crta se preko njega. Prednja i zadnja strana se menjaju tek kad se jasno pređe 90°.
+
+Proba u pokretu koristi 3D osobu sa poznatim položajem ruku i kratak snimak plesačice (Apache 2.0, TensorFlow.js). Snimci nisu u projektu.
 
 ## Privatnost
 
