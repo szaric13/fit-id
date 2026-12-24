@@ -1,6 +1,6 @@
 # FIT ID — Live mirror (odeća uživo pred kamerom)
 
-Stranica `/app/try-on/live`. Korisnik stane pred kameru, a odeća prati njegovo telo: **majice i duksevi izgledaju kao prava tkanina**, a ostalo je crtež. Besplatno je, radi i na javnom sajtu, jer sve računa uređaj korisnika.
+Stranica `/app/try-on/live`. Korisnik stane pred kameru, a odeća prati njegovo telo: sve vrste odeće izgledaju kao prava tkanina. Obuća nije podržana. Besplatno je, radi i na javnom sajtu, jer sve računa uređaj korisnika.
 
 ## Kako radi
 
@@ -15,6 +15,7 @@ Stranica `/app/try-on/live`. Korisnik stane pred kameru, a odeća prati njegovo 
 |---|---|
 | `pose.ts` | Tačke tela i umirivanje podrhtavanja |
 | `fit.ts` | Širina i dužina iz mera |
+| `garments.ts` | Slike odeće i zglobovi osobe koja je nosi |
 | `shape.ts` | Oblik šest kategorija odeće |
 | `person-mask.ts` | AI maska: šta je kosa i lice, koža, odeća i pozadina |
 | `silhouette.ts` | Širina tela, okovratnik i dužina starih rukava, iz maske |
@@ -24,7 +25,7 @@ Stranica `/app/try-on/live`. Korisnik stane pred kameru, a odeća prati njegovo 
 | `draw.ts`, `colors.ts` | Crtanje, redosled slojeva i boje |
 | `pose-model.ts` | Učitavanje modela, prelazak na procesor kada je grafika spora |
 
-## Majice i duksevi kao prava odeća
+## Prava odeća umesto crteža
 
 Odeća nije slikana na podlozi, nego **na telu** AI osobe (`docs/IMAGE_CREDITS.md`). Zato već ima pravi pad i nabore. Zna se gde su toj osobi ramena, laktovi i kukovi, pa se svaki deo premešta na iste tačke korisnika.
 
@@ -43,9 +44,11 @@ Slika u `public/garments` ima šest kvadrata u nijansama sive:
 
 - Maske čuvaju **udaljenost do ivice**: polovina sive je sama ivica. Zato su čuvane bez gubitaka.
 - Boja se dodaje pri crtanju, pa jedna slika služi za sve boje.
-- `photoFor` određuje sliku: sve majice koriste `tee`, a trikotaža sa „hoodie“ ili „hooded“ u nazivu `hoodie`.
+- `photoFor` određuje sliku po kategoriji: majica, košulja, džemper, duks („hoodie“ ili „hooded“ u nazivu), kaput, haljina i pantalone. Zato rolka ili trenč izgledaju kao osnovni džemper i kaput. To piše i na stranici.
+- **Pantalone** prate kukove, kolena i članke. Počinju ispod stare majice, čiji kraj se prepoznaje po promeni boje. Dok korisnik sedi, stranica ga zamoli da ustane.
+- **Kaput i haljina bez rukava** ostavljaju vidljivo ono što je ispod: u izrezu kaputa i na ramenima.
 - Nova slika dobija nov broj u nazivu, jer pregledač staru čuva godinu dana.
-- Kada WebGL 2 ne radi ili se nešto ne učita, ostaje crtež.
+- Kada WebGL 2 ne radi ili se nešto ne učita, prikazuje se crtež, i to piše na stranici.
 - **Spor uređaj:** maska se računa ređe, a između se pomera zajedno sa telom. Slika je najviše 960 tačaka po dužoj strani.
 
 ## Privatnost
@@ -58,7 +61,7 @@ Slika u `public/garments` ima šest kvadrata u nijansama sive:
 
 ## Ograničenja
 
-- Prikaz je crtež ili AI tkanina po kategoriji, boji i merama, a ne slika pravog komada. Nije dokaz pristajanja, i to piše na stranici.
+- Prikaz je AI tkanina po kategoriji, boji i merama, a ne slika pravog komada. Nije dokaz pristajanja, i to piše na stranici.
 - Najbolje izgleda preko uske odeće. Dugačka stara majica viri ispod nove, a preko dugih rukava majica izgleda kao da je obučena preko njih.
 - Bez grafičkog ubrzanja radi sporo: na našoj mašini bez grafičke kartice 2–4 slike u sekundi. Na telefonu nije izmereno.
 - Okrenuto telo i brzi pokreti su slabiji od mirnog stajanja spreda.
