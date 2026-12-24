@@ -1,26 +1,44 @@
 /** Places a point of the garment picture, with the first row at the top. */
 export const bendVertex = `#version 300 es
-in vec2 place; in vec3 spot; uniform vec2 size; out vec3 at;
+in vec2 place; in vec3 spot; in vec4 turned; uniform vec2 size; out vec3 at; out vec4 seen;
 void main() {
   at = spot;
+  seen = turned;
   gl_Position = vec4(place.x / size.x * 2.0 - 1.0, place.y / size.y * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
 /**
  * Keeps, for each camera pixel: the light on the fabric, the distance to the
  * edge, a second mask, and how far old clothes are handled. See careAround.
+ * On a turned body the fabric slides around it. See Spot.
  */
 export const bendFragment = `#version 300 es
 precision highp float;
-in vec3 at; uniform sampler2D picture; uniform vec2 shape; uniform vec2 extra; out vec4 result;
-float tile(vec2 which) {
-  return texture(picture, (which + clamp(at.xy, 0.008, 0.992)) / vec2(3.0, 2.0)).r;
+in vec3 at; in vec4 seen; out vec4 result;
+uniform sampler2D picture, front;
+uniform vec2 shape, extra, size;
+uniform float round_, hides, opens, firm;
+float tile(vec2 which, float x) {
+  return texture(picture, (which + clamp(vec2(x, at.y), 0.008, 0.992)) / vec2(3.0, 2.0)).r;
 }
 void main() {
-  float edge = tile(shape);
-  float second = tile(extra);
+  if (seen.w < 0.0) discard;
+  float edge = tile(shape, seen.x);
+  if (round_ > 0.0) edge = mix(edge, min(tile(shape, seen.y), seen.z), round_);
+  float second = tile(extra, seen.x);
+  // Nor does the neck opening go beyond the side of the body.
+  second = mix(second, min(second, seen.z), round_) * opens;
   if (edge < 0.02 && second < 0.02) discard;
-  result = vec4(tile(vec2(0.0)), edge, second, at.z);
+  // The near leg covers the far one, but the space around it does not.
+  if (firm > 0.0) {
+    if (edge < 0.5) discard;
+    edge = max(edge, 0.6);
+  }
+  // The body hides the arm that is further away.
+  if (hides > 0.0 && texture(front, gl_FragCoord.xy / size).g > mix(1.01, 0.5, hides)) discard;
+  // The dark inside of a hood is not visible from the side.
+  float fabric = max(tile(vec2(0.0), seen.x), 0.6 * (1.0 - opens));
+  result = vec4(fabric, edge, second, at.z);
 }`;
 
 export const screenVertex = `#version 300 es
@@ -42,6 +60,10 @@ uniform float unit, soft, inside, seed;
 // what is underneath, a garment for the upper body, and one that replaces the
 // collar underneath.
 uniform float cuffs, armsOnTop, closedNeck, isTop, neckCare;
+// How high above the shoulders an old collar can be.
+uniform float collarHeight;
+// From 0 to 1, whether the body is seen from the side.
+uniform float aside;
 // Where an old top over trousers ends, in units below the chest.
 uniform float topEnds;
 uniform vec4 arms[6];
@@ -159,20 +181,22 @@ void main() {
   float leg = legReach > 0.0 ? min(near(p, legs[0]), near(p, legs[1])) / legReach : 2.0;
   float notLeg = smoothstep(0.85, 1.0, leg);
   float byBody = beside(body) * (1.0 - armOld) * notLeg;
-  float bySleeve = beside(sleeve) * notLeg;
+  // Around the waist only the seat of trousers counts, not their legs.
+  float bySleeve = beside(sleeve) * notLeg * (isTop > 0.5 ? 1.0 : sleeve.b);
   float inOpening = opening * (1.0 - bodyCover);
   // Collars of old clothes stand up next to the neck.
   vec2 fromChest = (p - chest) / unit;
   float below = dot(fromChest, down);
   float sideways = abs(dot(fromChest, vec2(-down.y, down.x)));
-  float byNeck = step(-0.9, below) * step(below, -0.02) * step(sideways, 0.5) * neckCare;
+  float byNeck = step(-collarHeight, below) * step(below, -0.02) * step(sideways, 0.5) * neckCare;
   float rest = old * max(max(byBody, bySleeve), byNeck) * (1.0 - (1.0 - closedNeck) * inOpening);
   float more = 0.0, neck = 0.0;
   // At the waist the old outline is the body itself, and the garment follows it.
   // The seat and the legs of trousers share that outline, so there a tie counts
   // as the waist. Otherwise rounding would decide it for every pixel anew.
   float tie = isTop > 0.5 ? 0.0 : 0.04;
-  bool atWaist = below > 0.35 && body.g > sleeve.g - tie && inOpening < 0.5;
+  // From the side, the old outline includes an arm.
+  bool atWaist = aside < 0.5 && below > 0.35 && body.g > sleeve.g - tie && inOpening < 0.5;
   if (atWaist) more = rest * oldInside;
   else if (rest > 0.01 && covered < 0.99) {
     vec4 other = nearest(p, inOpening > 0.5);

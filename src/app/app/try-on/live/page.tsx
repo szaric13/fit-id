@@ -23,7 +23,8 @@ export default async function LiveMirrorPage({
     <>
       <h1 className="text-title">Live mirror</h1>
       <p className="mt-4 mb-10 max-w-2xl leading-relaxed text-muted-foreground">
-        Stand in front of your camera and see clothes move with you.{" "}
+        Stand in front of your camera and see clothes move with you. Turn around
+        to see the back.{" "}
         {body.chest && body.shoulder_width ? (
           "Width and length follow your measurements and those of each size."
         ) : (

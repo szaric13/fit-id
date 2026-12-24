@@ -1,12 +1,15 @@
 import { LIGHT_SIZE, MASK_SIZE } from "@/lib/live-try-on/person-mask";
 import type { PersonMask } from "@/lib/live-try-on/person-mask";
 import {
+  garmentBacks,
   garmentPhotos,
   type GarmentPhoto,
   type GarmentPhotoName,
 } from "@/lib/live-try-on/garments";
 import {
+  bodyNet,
   careAround,
+  EDGE_REACH,
   type ArmPart,
   type PhotoFit,
 } from "@/lib/live-try-on/photo-fit";
@@ -25,30 +28,23 @@ import type { Side } from "@/lib/live-try-on/shape";
  * masks hold the distance to an edge, where half grey is the edge itself.
  */
 const tiles = { body: [1, 0], sleeve: [2, 0], opening: [0, 1], seam: [1, 1] };
-/** The distance that a mask can hold, in picture widths. */
-const EDGE_REACH = 0.106;
 const MAX_ARMS = 6;
 
-/** The corners of a net over the picture, and the triangles between them. */
-function net(name: GarmentPhotoName, side?: Side) {
-  const photo: GarmentPhoto = garmentPhotos[name];
-  const [columns, rows] = side ? [10, 26] : [18, 26];
-  // The right arm of the wearer is on the left of the picture.
-  const middle = (photo.hips.left.x + photo.hips.right.x) / 2;
-  const from = side === 1 ? middle : 0;
-  const to = side === -1 ? middle : 1;
-  const points: Point[] = [];
+/** A picture cut into triangles, whose corners move with the body. */
+function net(photo: GarmentPhoto, side?: Side) {
+  const rows: Point[][] = side
+    ? limbNet(photo, side, 10, 26)
+    : bodyNet(photo, 18, 26);
+  const across = rows[0].length;
   const corners: number[] = [];
-  for (let row = 0; row <= rows; row += 1) {
-    for (let column = 0; column <= columns; column += 1) {
-      const x = from + ((to - from) * column) / columns;
-      points.push({ x, y: row / rows });
-      if (row === rows || column === columns) continue;
-      const first = row * (columns + 1) + column;
-      const below = first + columns + 1;
+  for (let row = 0; row < rows.length - 1; row += 1) {
+    for (let column = 0; column < across - 1; column += 1) {
+      const first = row * across + column;
+      const below = first + across;
       corners.push(first, first + 1, below, below, first + 1, below + 1);
     }
   }
+  const points = rows.flat();
   return {
     side,
     points,
@@ -61,13 +57,43 @@ function net(name: GarmentPhotoName, side?: Side) {
     ),
     corners: new Uint16Array(corners),
     places: new Float32Array(points.length * 2),
+    /** See Spot. Arms and legs show the picture as it is. */
+    turned: new Float32Array(points.flatMap((point) => [point.x, 0, 1, 1])),
   };
 }
+
+/** The half of the picture with one arm or leg. */
+function limbNet(
+  { hips }: GarmentPhoto,
+  side: Side,
+  columns: number,
+  rows: number,
+) {
+  // The right arm of the wearer is on the left of the picture.
+  const middle = (hips.left.x + hips.right.x) / 2;
+  const [from, to] = side === 1 ? [middle, 1] : [0, middle];
+  return Array.from({ length: rows + 1 }, (_, row) =>
+    Array.from({ length: columns + 1 }, (_, column) => ({
+      x: from + ((to - from) * column) / columns,
+      y: row / rows,
+    })),
+  );
+}
+
+/** Front and back of a garment. */
+const faces = [garmentPhotos, garmentBacks] as const;
+type Face = {
+  picture: WebGLTexture | "failed" | null;
+  nets: ReturnType<typeof net>[];
+};
 
 type Look = {
   camera: TexImageSource;
   size: { width: number; height: number };
+  fromBehind: boolean;
+  /** For the side that the camera sees, and for the one it does not. */
   fit: PhotoFit;
+  otherFit: PhotoFit;
   mask: PersonMask;
   arms: ArmPart[];
   /** From hip to knee, where clothes are trousers. */
@@ -115,6 +141,7 @@ export function createPhotoLayer(): PhotoLayer | null {
     }
     gl!.bindAttribLocation(program, 0, "place");
     gl!.bindAttribLocation(program, 1, "spot");
+    gl!.bindAttribLocation(program, 2, "turned");
     gl!.linkProgram(program);
     if (gl!.getProgramParameter(program, gl!.LINK_STATUS)) return program;
     console.error(
@@ -158,6 +185,7 @@ export function createPhotoLayer(): PhotoLayer | null {
 
   const placeBuffer = gl.createBuffer();
   const spotBuffer = gl.createBuffer();
+  const turnedBuffer = gl.createBuffer();
   const cornerBuffer = gl.createBuffer();
   const screenBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, screenBuffer);
@@ -167,8 +195,7 @@ export function createPhotoLayer(): PhotoLayer | null {
     gl.STATIC_DRAW,
   );
 
-  const pictures = new Map<GarmentPhotoName, WebGLTexture | "failed" | null>();
-  const nets = new Map<GarmentPhotoName, ReturnType<typeof net>[]>();
+  const garments = new Map<GarmentPhotoName, Face[]>();
   let closed = false;
 
   function resize(width: number, height: number) {
@@ -206,61 +233,121 @@ export function createPhotoLayer(): PhotoLayer | null {
 
   return {
     load(name) {
-      if (pictures.has(name)) return;
-      pictures.set(name, null);
-      nets.set(
-        name,
-        garmentPhotos[name].limbs
-          ? [net(name), net(name, -1), net(name, 1)]
-          : [net(name)],
-      );
-      const image = new Image();
-      image.src = garmentPhotos[name].src;
-      image.decode().then(
-        () => {
-          if (closed) return;
-          gl.activeTexture(gl.TEXTURE0);
-          const loaded = texture(gl.LINEAR_MIPMAP_LINEAR);
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.R8,
-            gl.RED,
-            gl.UNSIGNED_BYTE,
-            image,
-          );
-          // Smaller copies avoid flicker, but must not mix the squares.
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2);
-          gl.generateMipmap(gl.TEXTURE_2D);
-          pictures.set(name, loaded);
-        },
-        () => {
-          pictures.set(name, "failed");
-        },
-      );
+      if (garments.has(name)) return;
+      const loading = faces.map((photos): Face => {
+        const photo: GarmentPhoto = photos[name];
+        const face: Face = {
+          picture: null,
+          nets: photo.limbs
+            ? [net(photo), net(photo, -1), net(photo, 1)]
+            : [net(photo)],
+        };
+        const image = new Image();
+        image.src = photo.src;
+        image.decode().then(
+          () => {
+            if (closed) return;
+            gl.activeTexture(gl.TEXTURE0);
+            const loaded = texture(gl.LINEAR_MIPMAP_LINEAR);
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.R8,
+              gl.RED,
+              gl.UNSIGNED_BYTE,
+              image,
+            );
+            // Smaller copies avoid flicker, but must not mix the squares.
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            face.picture = loaded;
+          },
+          () => {
+            face.picture = "failed";
+          },
+        );
+        return face;
+      });
+      garments.set(name, loading);
     },
     state(name) {
-      const picture = pictures.get(name);
-      if (gl.isContextLost() || picture === "failed") return "failed";
-      return picture ? "ready" : "loading";
+      const pictures = garments.get(name)?.map(({ picture }) => picture) ?? [];
+      if (gl.isContextLost() || pictures.includes("failed")) return "failed";
+      return pictures.length > 0 && pictures.every(Boolean)
+        ? "ready"
+        : "loading";
     },
     render(name, look) {
       const { width, height } = look.size;
-      const { fit, mask, unit } = look;
-      const photo: GarmentPhoto = garmentPhotos[name];
+      const { fit, otherFit, mask, unit } = look;
+      const known = garments.get(name) ?? [];
+      const [face, otherFace] = look.fromBehind ? [...known].reverse() : known;
+      const photo: GarmentPhoto = faces[look.fromBehind ? 1 : 0][name];
       gl.activeTexture(gl.TEXTURE0);
       resize(width, height);
       gl.viewport(0, 0, width, height);
 
       // First, bend body and sleeves into place.
       gl.useProgram(bend);
-      const picture = pictures.get(name);
-      bindTo(0, picture && picture !== "failed" ? picture : null);
       gl.uniform1i(uniform(bend, "picture"), 0);
+      gl.uniform1i(uniform(bend, "front"), 1);
       gl.uniform2f(uniform(bend, "size"), width, height);
-      gl.enableVertexAttribArray(0);
-      gl.enableVertexAttribArray(1);
+      for (const attribute of [0, 1, 2]) gl.enableVertexAttribArray(attribute);
+
+      const fill = (
+        attribute: number,
+        buffer: WebGLBuffer | null,
+        values: Float32Array,
+        size: number,
+      ) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, values, gl.DYNAMIC_DRAW);
+        gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 0, 0);
+      };
+      const drawNet = (
+        { picture }: Face,
+        mesh: Face["nets"][number],
+        place: PhotoFit,
+        isOtherSide = false,
+        firm = false,
+      ) => {
+        const { side } = mesh;
+        mesh.points.forEach((point, i) => {
+          const { x, y } = side ? place.sleeve(point, side) : place.body(point);
+          mesh.places[i * 2] = x;
+          mesh.places[i * 2 + 1] = y;
+          if (side) return;
+          const spot = place.spot(point, isOtherSide);
+          mesh.turned[i * 4] = spot.fabric;
+          mesh.turned[i * 4 + 1] = spot.edge;
+          mesh.turned[i * 4 + 2] = spot.side;
+          mesh.turned[i * 4 + 3] = spot.facing;
+        });
+        bindTo(0, picture && picture !== "failed" ? picture : null);
+        // The other side is only ever seen around the edge of the body.
+        const round = isOtherSide ? 1 : place.round;
+        gl.uniform1f(uniform(bend, "round_"), side ? 0 : round);
+        gl.uniform1f(uniform(bend, "firm"), firm ? 1 : 0);
+        gl.uniform1f(uniform(bend, "opens"), side ? 1 : place.opens);
+        gl.uniform1f(
+          uniform(bend, "hides"),
+          side === place.far ? place.hides : 0,
+        );
+        fill(0, placeBuffer, mesh.places, 2);
+        fill(1, spotBuffer, mesh.spots, 3);
+        fill(2, turnedBuffer, mesh.turned, 4);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, cornerBuffer);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.corners, gl.STATIC_DRAW);
+        gl.drawElements(
+          gl.TRIANGLES,
+          mesh.corners.length,
+          gl.UNSIGNED_SHORT,
+          0,
+        );
+      };
       parts.forEach(({ frame }, index) => {
+        // Sleeves have to know where the body is, which was drawn before.
+        bindTo(1, index ? parts[0].texture : null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -269,30 +356,25 @@ export function createPhotoLayer(): PhotoLayer | null {
           : [tiles.body, tiles.opening];
         gl.uniform2f(uniform(bend, "shape"), shape[0], shape[1]);
         gl.uniform2f(uniform(bend, "extra"), extra[0], extra[1]);
-        for (const mesh of nets.get(name) ?? []) {
-          if (Boolean(mesh.side) !== Boolean(index)) continue;
-          mesh.points.forEach((point, i) => {
-            const { x, y } = mesh.side
-              ? fit.sleeve(point, mesh.side)
-              : fit.body(point);
-            mesh.places[i * 2] = x;
-            mesh.places[i * 2 + 1] = y;
-          });
-          gl.bindBuffer(gl.ARRAY_BUFFER, placeBuffer);
-          gl.bufferData(gl.ARRAY_BUFFER, mesh.places, gl.DYNAMIC_DRAW);
-          gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-          gl.bindBuffer(gl.ARRAY_BUFFER, spotBuffer);
-          gl.bufferData(gl.ARRAY_BUFFER, mesh.spots, gl.STATIC_DRAW);
-          gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, cornerBuffer);
-          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.corners, gl.STATIC_DRAW);
-          gl.drawElements(
-            gl.TRIANGLES,
-            mesh.corners.length,
-            gl.UNSIGNED_SHORT,
-            0,
-          );
+        if (index) {
+          const [far, near] = face.nets
+            .slice(1)
+            .sort((a) => (a.side === fit.far ? -1 : 1));
+          if (!far) return;
+          if (fit.opens === 1) {
+            drawNet(face, far, fit);
+            drawNet(face, near, fit);
+          } else {
+            // One in front of the other, seen from the side.
+            drawNet(face, near, fit);
+            drawNet(face, far, fit);
+            drawNet(face, near, fit, false, true);
+          }
+          return;
         }
+        if (fit.round > 0)
+          drawNet(otherFace, otherFace.nets[0], otherFit, true);
+        drawNet(face, face.nets[0], fit);
       });
 
       // Then, put everything together.
@@ -360,6 +442,9 @@ export function createPhotoLayer(): PhotoLayer | null {
         neckCare: photo.sleeves !== "legs" && photo.sleeves !== "none",
       };
       for (const [key, value] of Object.entries(flags)) set(key, value ? 1 : 0);
+      // From behind, everything above the collar is hair.
+      set("aside", 1 - fit.opens);
+      set("collarHeight", look.fromBehind ? 0.35 : 0.9);
       set("topEnds", fit.topEnds ?? -10);
       set("seed", Math.random() * 10);
       const lines = new Float32Array(MAX_ARMS * 4);
@@ -377,6 +462,7 @@ export function createPhotoLayer(): PhotoLayer | null {
       gl.uniform4fv(uniform(wear, "legs"), legs);
       set("legReach", look.legs.length ? unit * 0.24 : 0);
       gl.disableVertexAttribArray(1);
+      gl.disableVertexAttribArray(2);
       gl.bindBuffer(gl.ARRAY_BUFFER, screenBuffer);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

@@ -13,7 +13,11 @@ import { cn } from "@/lib/utils";
 import { colorFor } from "@/lib/live-try-on/colors";
 import { drawFrame } from "@/lib/live-try-on/draw";
 import type { LiveBody } from "@/lib/live-try-on/fit";
-import { garmentPhotos, type GarmentPhoto } from "@/lib/live-try-on/garments";
+import {
+  garmentBacks,
+  garmentPhotos,
+  type GarmentPhoto,
+} from "@/lib/live-try-on/garments";
 import { createLightReader } from "@/lib/live-try-on/light";
 import {
   cropAround,
@@ -22,13 +26,23 @@ import {
   type Crop,
   type PersonMask,
 } from "@/lib/live-try-on/person-mask";
-import { armParts, fitPhoto, upperLegs } from "@/lib/live-try-on/photo-fit";
+import {
+  armParts,
+  fitPhoto,
+  upperLegs,
+  type PhotoFit,
+} from "@/lib/live-try-on/photo-fit";
 import {
   createPhotoLayer,
   type PhotoLayer,
 } from "@/lib/live-try-on/photo-layer";
 import { createPace } from "@/lib/live-try-on/pace";
-import { readPose, smoothPose, type Pose } from "@/lib/live-try-on/pose";
+import {
+  asSeen,
+  readPose,
+  smoothPose,
+  type Pose,
+} from "@/lib/live-try-on/pose";
 import {
   loadPersonReader,
   loadPoseReader,
@@ -44,7 +58,7 @@ import {
 } from "@/lib/live-try-on/silhouette";
 
 const hints = {
-  person: "Step into the picture, facing the camera.",
+  person: "Step into the picture.",
   shoulders: "Move so that both shoulders are in the picture.",
   legs: "Step back until your legs are in the picture.",
   standing: "Stand up to see trousers on you.",
@@ -54,6 +68,9 @@ type Hint = keyof typeof hints;
 /** Frames in a row before a hint appears, so that it does not flicker. */
 const HINT_AFTER = 12;
 const TIMER_SECONDS = 5;
+/** About 15 degrees, in either direction. */
+const hasTurned = (from: number, to: number) =>
+  Math.abs(Math.sin((to - from) / 2)) > 0.13;
 /** A device that needs longer than this many milliseconds gets breaks. */
 const NEEDS_BREAKS = 45;
 /** A mask that takes longer than this many milliseconds is used repeatedly. */
@@ -179,7 +196,7 @@ export function LiveMirror({
     let sinceMask = 0;
     const took = { body: 0, person: 0, shown: 0, since: performance.now() };
     let exact: Pose | null = null;
-    let pose: Pose | null = null;
+    let calm: Pose | null = null;
     let waiting: Hint | null = null;
     let waited = 0;
     let lastShows = "";
@@ -198,7 +215,7 @@ export function LiveMirror({
         canvas.width = width;
         canvas.height = height;
         // Positions were measured in the old size.
-        pose = null;
+        calm = null;
         crop = null;
         known = null;
       }
@@ -213,16 +230,23 @@ export function LiveMirror({
       let began = 0;
       if (looks) {
         began = performance.now();
-        const { landmarks, took: time } = reader.read(video);
+        const { landmarks, world, took: time } = reader.read(video);
         took.body = time;
         restUntil = time > NEEDS_BREAKS ? performance.now() + time : 0;
-        exact = landmarks ? readPose(landmarks, width, height) : null;
-        pose = exact && smoothPose(pose, exact);
+        exact = landmarks ? readPose(landmarks, width, height, world) : null;
+        calm = exact && smoothPose(calm, exact);
         if (!exact) known = null;
       }
       const current = latest.current;
+      const view = calm && asSeen(calm);
+      const pose = view && view.pose;
       const result = pose
-        ? garmentShape(pose, current.garment, current.body)
+        ? garmentShape(
+            pose,
+            current.garment,
+            current.body,
+            view?.fromBehind ?? false,
+          )
         : null;
       const size = { width, height };
       const color = colorFor(current.color ?? null);
@@ -245,6 +269,7 @@ export function LiveMirror({
         drawFrame(context, video, size, null);
       } else if (
         exact &&
+        view &&
         pose &&
         result?.visible &&
         fabric &&
@@ -257,15 +282,33 @@ export function LiveMirror({
         // Otherwise it would swim behind a moving person.
         if (!looks) return;
         const started = performance.now();
-        const photo: GarmentPhoto = garmentPhotos[fabric];
+        const [front, back]: GarmentPhoto[] = [
+          garmentPhotos[fabric],
+          garmentBacks[fabric],
+        ];
+        const [photo, otherPhoto] = view.fromBehind
+          ? [back, front]
+          : [front, back];
+        const fitted = (which: GarmentPhoto, seenSide?: PhotoFit) =>
+          fitPhoto(
+            which,
+            pose,
+            current.garment,
+            current.body,
+            silhouette,
+            seenSide,
+          );
         const { top: chest, width: unit, down } = readFrame(pose);
         // Not the calmed pose, which stays behind a little.
         const place = readFrame(exact);
         sinceMask += 1;
-        if (
+        // While someone turns, an older outline shows arms where none are. A slow
+        // device still gets its breaks, or the page would freeze.
+        const isOld =
           !known ||
-          (sinceMask >= pace.now.maskEvery && started >= known.until)
-        ) {
+          sinceMask >= pace.now.maskEvery ||
+          hasTurned(known.place.lean, place.lean);
+        if (!known || (isOld && started >= known.until)) {
           sinceMask = 0;
           crop = steadyCrop(
             crop,
@@ -281,10 +324,13 @@ export function LiveMirror({
           ...known.mask,
           crop: followBody(known.mask.crop, known.place, place),
         };
+        const fit = fitted(photo);
         const worn = layer.render(fabric, {
           camera: video,
           size,
-          fit: fitPhoto(photo, pose, current.garment, current.body, silhouette),
+          fromBehind: view.fromBehind,
+          fit,
+          otherFit: fitted(otherPhoto, fit),
           mask,
           arms: armParts(photo, pose, silhouette),
           legs: upperLegs(photo, pose),
