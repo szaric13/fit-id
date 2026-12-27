@@ -37,6 +37,20 @@ test("navigation opens a section and marks it as current", async ({
   }
 });
 
+test("the keyboard can jump over the menu", async ({ page }) => {
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skipLink = page.getByRole("link", { name: "Skip to content" });
+  await expect(skipLink).toBeFocused();
+  await expect(skipLink).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.locator("#content").getByRole("link").first(),
+  ).toBeFocused();
+});
+
 test("a signed-in visitor skips the login page", async ({ page }) => {
   await page.goto("/login");
   await expect(page).toHaveURL("/app");

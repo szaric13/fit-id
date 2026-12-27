@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccountPanel } from "@/components/app-shell/account-panel";
 import { AppSidebar } from "@/components/app-shell/app-sidebar";
+import { SkipLink } from "@/components/skip-link";
 import {
   SidebarInset,
   SidebarProvider,
@@ -29,6 +30,7 @@ function PageSkeleton() {
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <SidebarProvider>
+      <SkipLink />
       <AppSidebar
         account={
           <Suspense fallback={<Skeleton className="h-16" />}>
@@ -41,7 +43,10 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         <header className="flex h-16 items-center border-b px-3 md:px-6">
           <SidebarTrigger className="size-11" />
         </header>
-        <div className="flex flex-1 flex-col px-5 py-10 md:px-10 md:py-14">
+        <div
+          id="content"
+          className="flex flex-1 flex-col px-5 py-10 md:px-10 md:py-14"
+        >
           <Suspense fallback={<PageSkeleton />}>
             <SignedInOnly>{children}</SignedInOnly>
           </Suspense>
