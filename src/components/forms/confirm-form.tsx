@@ -23,11 +23,18 @@ export function ConfirmForm({
 }: ConfirmFormProps) {
   const questionId = useId();
   const [asking, setAsking] = useState(false);
+  const [kept, setKept] = useState(false);
   const [state, formAction, pending] = useActionState(action, initialFormState);
 
   if (!asking) {
     return (
-      <Button type="button" variant="ghost" onClick={() => setAsking(true)}>
+      // After "Keep", focus returns here instead of to the top of the page.
+      <Button
+        type="button"
+        variant="ghost"
+        autoFocus={kept}
+        onClick={() => setAsking(true)}
+      >
         {label}
       </Button>
     );
@@ -54,7 +61,10 @@ export function ConfirmForm({
           variant="outline"
           autoFocus
           aria-describedby={questionId}
-          onClick={() => setAsking(false)}
+          onClick={() => {
+            setKept(true);
+            setAsking(false);
+          }}
         >
           Keep
         </Button>

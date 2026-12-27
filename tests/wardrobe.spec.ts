@@ -148,7 +148,9 @@ test("a piece of one's own can be added, edited and removed", async ({
   await page.getByRole("link", { name: "Black denim jacket" }).click();
   await page.getByRole("button", { name: "Remove from wardrobe" }).click();
   await page.getByRole("button", { name: "Keep" }).click();
-  await page.getByRole("button", { name: "Remove from wardrobe" }).click();
+  const remove = page.getByRole("button", { name: "Remove from wardrobe" });
+  await expect(remove).toBeFocused();
+  await remove.click();
   await page.getByRole("button", { name: "Remove piece" }).click();
   await expect(page).toHaveURL("/app/wardrobe");
   await expect(page.getByText("Your wardrobe is empty")).toBeVisible();
