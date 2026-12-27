@@ -50,7 +50,7 @@ export function FitFeedbackForm({
                   name="intent"
                   value="remove"
                   variant="ghost"
-                  disabled={pending}
+                  pending={pending}
                   aria-label={`Remove your answer for size ${size}`}
                 >
                   Remove
@@ -87,7 +87,7 @@ export function FitFeedbackForm({
           />
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" variant="outline" disabled={pending}>
+          <Button type="submit" variant="outline" pending={pending}>
             {pending ? "Saving…" : "Save answer"}
           </Button>
           <FormMessage state={state} />

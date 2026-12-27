@@ -41,7 +41,7 @@ export function ResetPasswordForm({ link }: ResetPasswordFormProps) {
         required
         errors={state.fieldErrors?.confirmPassword}
       />
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" pending={pending}>
         {pending ? "Saving…" : "Save new password"}
       </Button>
       <FormMessage state={state} />

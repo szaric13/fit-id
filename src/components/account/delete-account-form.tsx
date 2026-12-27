@@ -45,7 +45,7 @@ export function DeleteAccountForm() {
         <Button
           type="submit"
           variant="destructive"
-          disabled={pending || deleted}
+          pending={pending || deleted}
           className="justify-self-start"
         >
           {pending || deleted ? "Deleting…" : "Delete my account"}

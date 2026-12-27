@@ -23,7 +23,7 @@ export function WishlistButton({ productId, saved }: WishlistButtonProps) {
     <form action={action} className="grid gap-2">
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="saved" value={saved ? "1" : "0"} />
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" pending={pending}>
         <Heart
           strokeWidth={1.5}
           className={saved ? "fill-current" : undefined}

@@ -138,7 +138,7 @@ export function PieceForm({ itemId, product, saved = {} }: PieceFormProps) {
         </label>
       ) : null}
       <div className="flex flex-wrap items-center gap-5">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? "Saving…" : itemId ? "Save changes" : "Add to wardrobe"}
         </Button>
         <FormMessage state={state} />

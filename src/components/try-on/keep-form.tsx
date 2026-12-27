@@ -12,7 +12,7 @@ export function KeepForm({ sessionId }: { sessionId: string }) {
   return (
     <form action={action} className="grid justify-items-start gap-3">
       <input type="hidden" name="sessionId" value={sessionId} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         Keep this picture
       </Button>
       <FormMessage state={state} />

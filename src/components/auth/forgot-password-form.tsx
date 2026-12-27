@@ -36,7 +36,7 @@ export function ForgotPasswordForm() {
         defaultValue={state.email}
         errors={state.fieldErrors?.email}
       />
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" pending={pending}>
         {pending ? "Sending…" : "Send reset link"}
       </Button>
       <FormMessage state={state} />

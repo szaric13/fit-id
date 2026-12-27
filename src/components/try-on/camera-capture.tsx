@@ -80,7 +80,7 @@ export function CameraCapture({ onPhoto }: { onPhoto: (file: File) => void }) {
         <div className="flex flex-wrap gap-3">
           <Button
             type="button"
-            disabled={countdown > 0}
+            pending={countdown > 0}
             onClick={() => setCountdown(TIMER_SECONDS)}
           >
             Take photo in {TIMER_SECONDS} seconds
@@ -93,7 +93,7 @@ export function CameraCapture({ onPhoto }: { onPhoto: (file: File) => void }) {
         <Button
           type="button"
           variant="outline"
-          disabled={starting}
+          pending={starting}
           onClick={async () => {
             setStarting(true);
             const failed = await start("user");

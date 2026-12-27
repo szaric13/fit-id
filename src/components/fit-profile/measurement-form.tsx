@@ -71,7 +71,7 @@ export function MeasurementForm({ type, units, saved }: MeasurementFormProps) {
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? "Saving…" : `Save ${label.toLowerCase()}`}
         </Button>
         {saved ? (
@@ -80,7 +80,7 @@ export function MeasurementForm({ type, units, saved }: MeasurementFormProps) {
             name="intent"
             value="delete"
             variant="ghost"
-            disabled={pending}
+            pending={pending}
           >
             Remove
           </Button>

@@ -15,7 +15,7 @@ export function ResendConfirmation({ email }: { email: string }) {
   return (
     <form action={action} className="grid justify-items-start gap-4">
       <input type="hidden" name="email" value={email} />
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" pending={pending}>
         {pending ? "Sending…" : "Send a new link"}
       </Button>
       <FormMessage state={state} />

@@ -12,7 +12,7 @@ export function FindSizeForm({ productId }: { productId: string }) {
   return (
     <form action={action} className="grid justify-items-start gap-3">
       <input type="hidden" name="productId" value={productId} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" pending={pending}>
         {pending ? "Comparing…" : "Find my size"}
       </Button>
       <FormMessage state={state} />

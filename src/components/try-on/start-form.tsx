@@ -14,7 +14,7 @@ export function StartForm({ productId, label, disabled }: StartFormProps) {
   return (
     <form action={action} className="grid justify-items-start gap-3">
       <input type="hidden" name="productId" value={productId} />
-      <Button type="submit" disabled={pending || disabled}>
+      <Button type="submit" pending={pending} disabled={disabled}>
         {pending ? "Starting…" : label}
       </Button>
       <FormMessage state={state} />

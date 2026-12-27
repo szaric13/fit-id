@@ -28,7 +28,7 @@ export function ConsentForm({ consent }: { consent: string }) {
         errors={state.fieldErrors?.processing}
       />
       <div className="mt-2 flex flex-wrap items-center gap-5">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? "Saving…" : "Agree and continue"}
         </Button>
         <FormMessage state={state} />

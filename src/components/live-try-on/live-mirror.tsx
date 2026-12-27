@@ -407,7 +407,7 @@ export function LiveMirror({
               <Button
                 variant="secondary"
                 size="lg"
-                disabled={loading}
+                pending={loading}
                 onClick={() => open("user")}
               >
                 {loading ? "Starting…" : "Start the camera"}
@@ -437,7 +437,7 @@ export function LiveMirror({
         {isOn ? (
           <div className="mt-2 flex flex-wrap gap-3">
             <Button
-              disabled={loading || countdown > 0}
+              pending={loading || countdown > 0}
               onClick={() => setCountdown(TIMER_SECONDS)}
             >
               Take a picture in {TIMER_SECONDS} seconds

@@ -38,7 +38,7 @@ export function ChangePasswordForm() {
         required
         errors={state.fieldErrors?.confirmPassword}
       />
-      <Button type="submit" disabled={pending} className="justify-self-start">
+      <Button type="submit" pending={pending} className="justify-self-start">
         {pending ? "Saving…" : "Change password"}
       </Button>
       <FormMessage state={state} />

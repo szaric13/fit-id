@@ -15,7 +15,7 @@ export function MarketingForm({ granted }: { granted: boolean }) {
   return (
     <form action={action} className="grid justify-items-start gap-4">
       <input type="hidden" name="granted" value={granted ? "0" : "1"} />
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" pending={pending}>
         {granted ? "Stop sending me news" : "Send me news"}
       </Button>
       <FormMessage state={state} />

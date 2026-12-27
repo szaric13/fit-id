@@ -39,7 +39,7 @@ export function LoginForm({ next }: { next: string }) {
         >
           Forgot password?
         </Link>
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" size="lg" pending={pending}>
           {pending ? "Logging in…" : "Log in"}
         </Button>
         <FormMessage state={state} />

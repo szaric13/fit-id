@@ -15,7 +15,7 @@ export function ConfirmEmailForm({ tokenHash }: { tokenHash: string }) {
   return (
     <form action={action} className="grid justify-items-start gap-6">
       <input type="hidden" name="tokenHash" value={tokenHash} />
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" pending={pending}>
         {pending ? "Confirming…" : "Confirm email"}
       </Button>
       <FormMessage state={state} />

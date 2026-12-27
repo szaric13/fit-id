@@ -110,7 +110,7 @@ export function SignUpForm() {
           <span>Send me occasional news about FIT ID. Optional.</span>
         </label>
       </div>
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" pending={pending}>
         {pending ? "Creating account…" : "Create account"}
       </Button>
       <FormMessage state={state} />

@@ -89,7 +89,7 @@ export function ProfileForm({ profile }: { profile: FitProfile }) {
         errors={errors?.preferredComfort}
       />
       <div className="flex flex-wrap items-center gap-5 md:col-span-2">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? "Saving…" : "Save profile"}
         </Button>
         <FormMessage state={state} />

@@ -58,7 +58,8 @@ export function PhotoForm({ replaces }: { replaces: boolean }) {
         <Button
           type="submit"
           variant={replaces ? "outline" : "default"}
-          disabled={pending || tooLarge}
+          pending={pending}
+          disabled={tooLarge}
         >
           {pending ? "Uploading…" : "Upload photo"}
         </Button>

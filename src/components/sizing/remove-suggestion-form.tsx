@@ -20,7 +20,7 @@ export function RemoveSuggestionForm({ id, name }: RemoveSuggestionFormProps) {
       <Button
         type="submit"
         variant="ghost"
-        disabled={pending}
+        pending={pending}
         aria-label={`Remove the suggestion for ${name}`}
       >
         Remove

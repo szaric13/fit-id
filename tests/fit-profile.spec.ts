@@ -56,6 +56,39 @@ test("profile and measurements are still there after logging back in", async ({
   await expect(row(page, "Chest")).toContainText("97.5 cm");
 });
 
+test("saving keeps the keyboard in place and cannot run twice", async ({
+  page,
+}) => {
+  await createAccount(page);
+  await row(page, "Chest").click();
+  await page.getByLabel("Chest (cm)").fill("97");
+  await page.getByLabel("How did you measure?").selectOption("high");
+
+  // Holds the answer back, so that the button stays in its pending state.
+  let requests = 0;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/app/fit-id", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    requests += 1;
+    await held;
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "Save chest" }).press("Enter");
+  const saving = page.getByRole("button", { name: "Saving…" });
+  await expect(saving).toBeDisabled();
+  await expect(saving).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Chest (cm)").press("Enter");
+  await saving.focus();
+  answer();
+
+  await expect(row(page, "Chest")).toContainText("97 cm");
+  await expect(page.getByRole("button", { name: "Save chest" })).toBeFocused();
+  expect(requests).toBe(1);
+});
+
 test("switching units converts what is shown, not what is stored", async ({
   page,
 }) => {

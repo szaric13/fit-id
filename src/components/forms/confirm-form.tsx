@@ -43,7 +43,7 @@ export function ConfirmForm({
         <Button
           type="submit"
           variant="destructive"
-          disabled={pending}
+          pending={pending}
           aria-describedby={questionId}
         >
           {pending ? "Removing…" : confirmLabel}

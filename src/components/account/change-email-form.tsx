@@ -33,7 +33,7 @@ export function ChangeEmailForm() {
         required
         errors={state.fieldErrors?.currentPassword}
       />
-      <Button type="submit" disabled={pending} className="justify-self-start">
+      <Button type="submit" pending={pending} className="justify-self-start">
         {pending ? "Sending…" : "Change email"}
       </Button>
       <FormMessage state={state} />

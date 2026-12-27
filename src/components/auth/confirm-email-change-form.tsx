@@ -22,7 +22,7 @@ export function ConfirmEmailChangeForm({ tokenHash }: { tokenHash: string }) {
           <Link href="/app/settings">Open settings</Link>
         </Button>
       ) : (
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" size="lg" pending={pending}>
           {pending ? "Confirming…" : "Confirm change"}
         </Button>
       )}

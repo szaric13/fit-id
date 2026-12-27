@@ -26,7 +26,7 @@ export function UnitsForm({ units }: { units: UnitSystem }) {
             value={value}
             variant={units === value ? "default" : "outline"}
             aria-pressed={units === value}
-            disabled={pending}
+            pending={pending}
             className="first:rounded-r-none last:rounded-l-none"
           >
             {label}
