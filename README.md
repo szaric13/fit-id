@@ -86,13 +86,14 @@ The guides are in Serbian unless marked otherwise.
 | [Smart Size](docs/SMART_SIZE.md) | Sizing rules, with worked examples |
 | [Catalog](docs/CATALOG.md) · [Fit profile](docs/FIT_PROFILE.md) · [Wardrobe](docs/WARDROBE.md) | Features |
 | [Live mirror](docs/LIVE_MIRROR.md) · [AI try-on](docs/VIRTUAL_TRY_ON.md) | Clothes on the body |
+| [Backlog](docs/BACKLOG.md) · [Roadmap](docs/ROADMAP.md) (English) | What comes next |
 | [Accounts](docs/AUTHENTICATION.md) · [Deployment](docs/DEPLOYMENT.md) | Setup and hosting |
 
 ## Known limits
 
 - Shoes are not supported, because the profile has no foot measurements.
 - The live mirror shows a garment of the right type, color and size, not a photo of the exact product.
-- Tests run locally. There is no CI pipeline yet.
+- GitHub runs lint, type checks, the build and the unit tests on every push. The browser tests run locally only.
 
 ## Author
 
