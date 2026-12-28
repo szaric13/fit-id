@@ -3,6 +3,7 @@
 import { useActionState, useId, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
+import { passFocusOn } from "@/lib/focus";
 import { initialFormState, type FormState } from "@/lib/form-state";
 
 type ConfirmFormProps = {
@@ -41,7 +42,7 @@ export function ConfirmForm({
   }
 
   return (
-    <form action={formAction} className="grid gap-4">
+    <form ref={passFocusOn} action={formAction} className="grid gap-4">
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

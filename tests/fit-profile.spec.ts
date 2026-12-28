@@ -155,6 +155,7 @@ test("a measurement can be changed and removed", async ({ page }) => {
   await expect(row(page, "Chest")).toContainText("99 cm");
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(row(page, "Chest")).toContainText("Not added");
+  await expect(page.getByRole("button", { name: "Save chest" })).toBeFocused();
   await page.reload();
   await expect(row(page, "Chest")).toContainText("Not added");
 });

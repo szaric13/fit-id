@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
+import { passFocusOn } from "@/lib/focus";
 import { initialFormState } from "@/lib/form-state";
 import { clearSizeHistory } from "@/lib/sizing/actions";
 
@@ -15,7 +16,7 @@ export function RemoveSuggestionForm({ id, name }: RemoveSuggestionFormProps) {
   );
 
   return (
-    <form action={action}>
+    <form ref={passFocusOn} action={action}>
       <input type="hidden" name="suggestionId" value={id} />
       <Button
         type="submit"

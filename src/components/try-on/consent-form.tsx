@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { CheckboxField } from "@/components/forms/checkbox-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
+import { passFocusOn } from "@/lib/focus";
 import { initialFormState } from "@/lib/form-state";
 import { giveTryOnConsent } from "@/lib/try-on/actions";
 
@@ -14,7 +15,12 @@ export function ConsentForm({ consent }: { consent: string }) {
   );
 
   return (
-    <form action={action} noValidate className="grid max-w-2xl gap-5">
+    <form
+      ref={passFocusOn}
+      action={action}
+      noValidate
+      className="grid max-w-2xl gap-5"
+    >
       <CheckboxField
         name="adult"
         label="I am 18 or older, and I will only use photos of myself."

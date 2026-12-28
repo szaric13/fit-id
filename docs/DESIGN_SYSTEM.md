@@ -10,6 +10,7 @@
 - Krojački metar (`tape-edge`) i tehnički crtež odeće su prepoznatljivi motiv.
 - Podaci koji nisu stvarni uvek nose oznaku „Example“, „Preview“ ili „Coming soon“.
 - Dok se nešto čuva, dugme dobija `pending`, a ne `disabled`. Pregledač ugašenom dugmetu oduzima fokus, pa bi korisnik tastature krenuo ispočetka.
+- Dugme ili forma koja nestane posle uspeha dobija `ref={passFocusOn}` iz `src/lib/focus.ts`. Fokus tada prelazi na najbliže što je ostalo, a ne na vrh stranice.
 
 ## Odluka: izvori komponenti
 

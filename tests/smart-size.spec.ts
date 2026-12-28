@@ -66,6 +66,9 @@ test("an answer about fit changes the suggestion and can be removed", async ({
   await page.goto(`/app/explore/${await productId("shirt-01")}`);
   await panel(page).getByRole("button", { name: "Find my size" }).click();
   await expect(suggestedSize(page)).toHaveText("M");
+  await expect(
+    panel(page).getByRole("heading", { name: "Smart Size" }),
+  ).toBeFocused();
 
   await panel(page).getByText("Tell us how it fits").click();
   await page.getByRole("button", { name: "Save answer" }).click();
@@ -84,6 +87,9 @@ test("an answer about fit changes the suggestion and can be removed", async ({
     .getByRole("button", { name: "Remove your answer for size M" })
     .click();
   await expect(suggestedSize(page)).toHaveText("M");
+  await expect(
+    panel(page).getByRole("heading", { name: "Smart Size" }),
+  ).toBeFocused();
   expect((await rest(token, "fit_feedback")).body).toEqual([]);
 });
 

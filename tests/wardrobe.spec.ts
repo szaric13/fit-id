@@ -58,6 +58,7 @@ test("a saved product stays in the wishlist with price and size", async ({
 
   await page.getByRole("button", { name: "Remove from wishlist" }).click();
   await expect(page.getByText("Nothing saved yet")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   expect((await rest(token, "wishlist_items")).body).toEqual([]);
 });
 
@@ -206,10 +207,13 @@ test("size history lists suggestions and can be cleared", async ({ page }) => {
     .getByRole("button", { name: "Remove the suggestion for Poplin Shirt" })
     .click();
   await expect(entries).toHaveCount(1);
+  // The keyboard goes on from the entry that is left.
+  await expect(entries.getByRole("link")).toBeFocused();
   await page.getByRole("button", { name: "Clear history" }).click();
   await expect(page.getByRole("button", { name: "Keep" })).toBeFocused();
   await page.getByRole("button", { name: "Clear history" }).click();
   await expect(page.getByText("No suggestions yet")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   expect((await rest(token, "body_measurements")).body).toHaveLength(2);
 });
 

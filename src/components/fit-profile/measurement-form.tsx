@@ -17,6 +17,7 @@ import {
   unitLabels,
   type UnitSystem,
 } from "@/lib/fit-profile/units";
+import { passFocusOn } from "@/lib/focus";
 import { initialFormState, type FormState } from "@/lib/form-state";
 
 type MeasurementFormProps = {
@@ -76,6 +77,7 @@ export function MeasurementForm({ type, units, saved }: MeasurementFormProps) {
         </Button>
         {saved ? (
           <Button
+            ref={passFocusOn}
             type="submit"
             name="intent"
             value="delete"

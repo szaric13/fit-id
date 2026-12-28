@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Heart } from "lucide-react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
+import { passFocusOn } from "@/lib/focus";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { addToWishlist, removeFromWishlist } from "@/lib/wardrobe/actions";
 
@@ -20,7 +21,7 @@ export function WishlistButton({ productId, saved }: WishlistButtonProps) {
   const [state, action, pending] = useActionState(toggle, initialFormState);
 
   return (
-    <form action={action} className="grid gap-2">
+    <form ref={passFocusOn} action={action} className="grid gap-2">
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="saved" value={saved ? "1" : "0"} />
       <Button type="submit" variant="outline" pending={pending}>

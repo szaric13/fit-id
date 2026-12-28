@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
+import { passFocusOn } from "@/lib/focus";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { removeFitFeedback, saveFitFeedback } from "@/lib/sizing/actions";
 import { fitOutcomes } from "@/lib/sizing/definitions";
@@ -42,7 +43,7 @@ export function FitFeedbackForm({
               <span>
                 {size}: {fitOutcomes[feedback[size]].toLowerCase()}
               </span>
-              <form action={action}>
+              <form ref={passFocusOn} action={action}>
                 <input type="hidden" name="productId" value={productId} />
                 <input type="hidden" name="size" value={size} />
                 <Button
