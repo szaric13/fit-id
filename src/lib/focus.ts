@@ -34,3 +34,13 @@ export function passFocusOn(element: HTMLElement | null) {
     });
   };
 }
+
+/**
+ * A ref for a control that replaces the one just used. It does not scroll, so
+ * that the camera picture stays where it is.
+ */
+export function takeLostFocus(element: HTMLElement | null) {
+  if (element && document.activeElement === document.body) {
+    element.focus({ preventScroll: true });
+  }
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { cameraProblems, useCamera } from "@/components/live-try-on/use-camera";
 import { Button } from "@/components/ui/button";
+import { takeLostFocus } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 
 const TIMER_SECONDS = 8;
@@ -13,6 +14,7 @@ const PORTRAIT = 2 / 3;
 export function CameraCapture({ onPhoto }: { onPhoto: (file: File) => void }) {
   const { videoRef, isOn, facing, start, stop } = useCamera();
   const [starting, setStarting] = useState(false);
+  const [wasUsed, setWasUsed] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [countdown, setCountdown] = useState(0);
 
@@ -79,6 +81,7 @@ export function CameraCapture({ onPhoto }: { onPhoto: (file: File) => void }) {
       {isOn ? (
         <div className="flex flex-wrap gap-3">
           <Button
+            ref={takeLostFocus}
             type="button"
             pending={countdown > 0}
             onClick={() => setCountdown(TIMER_SECONDS)}
@@ -91,10 +94,12 @@ export function CameraCapture({ onPhoto }: { onPhoto: (file: File) => void }) {
         </div>
       ) : (
         <Button
+          ref={wasUsed ? takeLostFocus : undefined}
           type="button"
           variant="outline"
           pending={starting}
           onClick={async () => {
+            setWasUsed(true);
             setStarting(true);
             const failed = await start("user");
             setProblem(failed ? cameraProblems[failed] : undefined);

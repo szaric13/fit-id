@@ -36,6 +36,9 @@ test("the mirror runs on the device and sends nothing", async ({ page }) => {
   });
   const picture = page.getByRole("img", { name: /Camera picture/ });
   await expect(picture).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Take a picture/ }),
+  ).toBeFocused();
 
   // The picture of a fabric loads when it is needed.
   await expect(page.getByText(/The fabric is an AI-generated/)).toBeVisible();
@@ -67,6 +70,9 @@ test("the mirror runs on the device and sends nothing", async ({ page }) => {
 
   await page.getByRole("button", { name: "Turn off the camera" }).click();
   await expect(picture).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Start the camera" }),
+  ).toBeFocused();
   const live = () =>
     page.evaluate(() => {
       const stream = document.querySelector("video")?.srcObject;
@@ -105,7 +111,9 @@ test("a photo for AI try-on can be taken with the camera", async ({ page }) => {
     await page.getByRole("button", { name: "Agree and continue" }).click();
     await page.getByRole("button", { name: "Use the camera" }).click();
     await expect(page.getByLabel("Camera preview")).toBeVisible();
-    await page.getByRole("button", { name: /Take photo in/ }).click();
+    const shutter = page.getByRole("button", { name: /Take photo in/ });
+    await expect(shutter).toBeFocused();
+    await shutter.click();
     // The test camera films in low resolution, so the photo may be refused,
     // but it has to arrive as an upright picture.
     await expect(

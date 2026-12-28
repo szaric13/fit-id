@@ -9,6 +9,7 @@ import {
 } from "@/components/live-try-on/use-camera";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
+import { takeLostFocus } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 import { colorFor } from "@/lib/live-try-on/colors";
 import { drawFrame } from "@/lib/live-try-on/draw";
@@ -93,6 +94,7 @@ export function LiveMirror({
     product.sizes.find(({ label }) => label === product.suggestedSize) ??
     product.sizes[Math.floor((product.sizes.length - 1) / 2)];
 
+  const [wasUsed, setWasUsed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fabricLoading, setFabricLoading] = useState(false);
   /** Without the graphics that fabric needs, clothes are drawn. */
@@ -136,6 +138,7 @@ export function LiveMirror({
 
   async function open(wanted: Facing) {
     setMessage(undefined);
+    setWasUsed(true);
     setLoading(true);
     const problem = await start(wanted);
     if (problem) {
@@ -405,6 +408,7 @@ export function LiveMirror({
                 receive or save it.
               </p>
               <Button
+                ref={wasUsed ? takeLostFocus : undefined}
                 variant="secondary"
                 size="lg"
                 pending={loading}
@@ -437,6 +441,7 @@ export function LiveMirror({
         {isOn ? (
           <div className="mt-2 flex flex-wrap gap-3">
             <Button
+              ref={takeLostFocus}
               pending={loading || countdown > 0}
               onClick={() => setCountdown(TIMER_SECONDS)}
             >
