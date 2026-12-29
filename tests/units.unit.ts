@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { measurements } from "../src/lib/fit-profile/definitions";
+import {
+  heightRange,
+  measurements,
+  measurementTypes,
+  weightRange,
+} from "../src/lib/fit-profile/definitions";
 import {
   formatStored,
   fromStored,
@@ -58,6 +63,47 @@ test("reads limits in the units the visitor uses", () => {
   expect(schema.safeParse({ value: "97.5", confidence: "low" }).success).toBe(
     false,
   );
+});
+
+test("accepts the limits that the error message names", () => {
+  for (const units of ["metric", "imperial"] as const) {
+    const shown = (value: number, kind: "length" | "weight" = "length") =>
+      String(fromStored(value, kind, units));
+
+    for (const type of measurementTypes) {
+      const { min, max } = measurements[type];
+      const schema = measurementSchema(type, units);
+      const save = (value: string) =>
+        schema.safeParse({ value, confidence: "high" });
+      for (const limit of [min, max]) {
+        const value = save(shown(limit)).data?.value;
+        expect(value).toBeGreaterThanOrEqual(min);
+        expect(value).toBeLessThanOrEqual(max);
+      }
+      const step = (value: number, by: number) =>
+        (Number(shown(value)) + by).toFixed(1);
+      expect(save(step(min, -0.1)).success).toBe(false);
+      expect(save(step(max, 0.1)).success).toBe(false);
+    }
+
+    // The database refuses anything outside of these exact limits.
+    for (const end of ["min", "max"] as const) {
+      const saved = profileSchema(units).parse({
+        displayName: "",
+        height: shown(heightRange[end]),
+        weight: shown(weightRange[end], "weight"),
+        preferredFit: "",
+        preferredComfort: "",
+      });
+      for (const [value, { min, max }] of [
+        [saved.height, heightRange],
+        [saved.weight, weightRange],
+      ] as const) {
+        expect(value).toBeGreaterThanOrEqual(min);
+        expect(value).toBeLessThanOrEqual(max);
+      }
+    }
+  }
 });
 
 test("empty profile fields are stored as unknown, not as zero", () => {

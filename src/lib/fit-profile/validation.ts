@@ -10,6 +10,7 @@ import {
 } from "@/lib/fit-profile/definitions";
 import {
   formatStored,
+  fromStored,
   toStored,
   unitSystems,
   type Quantity,
@@ -23,7 +24,11 @@ const keysOf = <T extends Record<string, string>>(options: T) =>
 const emptyToNull = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? null : value;
 
-/** Reads "97,5" and "97.5" alike and returns the value in stored units. */
+/**
+ * Reads "97,5" and "97.5" alike and returns the value in stored units. The
+ * limits count as the visitor sees them. In inches and pounds they are rounded,
+ * so a value that ends up just outside is stored as the exact limit.
+ */
 function quantity(
   kind: Quantity,
   units: UnitSystem,
@@ -34,8 +39,16 @@ function quantity(
     .string({ error: message })
     .trim()
     .regex(/^\d{1,3}([.,]\d{1,2})?$/, message)
-    .transform((text) => toStored(Number(text.replace(",", ".")), kind, units))
-    .refine((value) => value >= range.min && value <= range.max, message);
+    .transform((text) => Number(text.replace(",", ".")))
+    .refine(
+      (value) =>
+        value >= fromStored(range.min, kind, units) &&
+        value <= fromStored(range.max, kind, units),
+      message,
+    )
+    .transform((value) =>
+      Math.min(Math.max(toStored(value, kind, units), range.min), range.max),
+    );
 }
 
 export const unitsSchema = z.object({ units: z.enum(unitSystems) });
