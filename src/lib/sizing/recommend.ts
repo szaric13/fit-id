@@ -73,7 +73,12 @@ export type Reason =
   | { code: "sizes_without_data"; sizes: string[] }
   | { code: "rough_measurements"; types: ComparedType[] }
   | { code: "close_call"; sizes: string[] }
-  | { code: "uneven"; types: ComparedType[] }
+  | {
+      code: "uneven";
+      types: ComparedType[];
+      /** What is wrong with the next smaller size, if one was compared. */
+      smaller: "too_tight" | "worse" | "none";
+    }
   | { code: "stretch_unknown" }
   | { code: "waist_height_unknown" }
   | { code: "you_said_it_fits"; size: string }
@@ -84,7 +89,12 @@ export type SizingResult =
   | { status: "unsupported" }
   | { status: "no_garment_data" }
   | { status: "needs_measurements"; missing: ComparedType[] }
-  | { status: "no_size"; reason: "too_small" | "too_large" | "feedback" }
+  | {
+      status: "no_size";
+      reason: "too_small" | "too_large" | "feedback";
+      /** Sizes that could not be judged, so one of them may still fit. */
+      unmeasured: string[];
+    }
   | {
       status: "recommended";
       size: string;
@@ -233,16 +243,23 @@ export function recommendSize(input: SizingInput): SizingResult {
 
   const known = Object.keys(compare) as ComparedType[];
   const expected = known.filter((type) => !compare[type]!.optional);
-  const missingYours = expected.filter((type) => !body[type]);
+  // Sizes are only comparable on measurements that every one of them has.
+  const inEverySize = (type: ComparedType) =>
+    measured.every(({ measurements }) => measurements[type] !== undefined);
+  // Asking for a measurement that cannot be compared would not help.
+  const missingYours = expected.filter(
+    (type) => !body[type] && inEverySize(type),
+  );
   if (!body[primary]) {
     return { status: "needs_measurements", missing: missingYours };
   }
 
-  // Sizes are only comparable on measurements that every one of them has.
-  const inEverySize = (type: ComparedType) =>
-    measured.every(({ measurements }) => measurements[type] !== undefined);
   const types = known.filter((type) => body[type] && inEverySize(type));
   const scored = measured.map((size) => scoreSize(size, types, rules, input));
+
+  const unmeasured = input.sizes
+    .filter((size) => !measured.includes(size))
+    .map(({ label }) => label);
 
   // The visitor's own experience with this product outranks the rules.
   const said = (outcome: FitOutcome) =>
@@ -256,7 +273,9 @@ export function recommendSize(input: SizingInput): SizingResult {
   const possible = scored.filter(
     (size) => size.primary > largestTooSmall && size.primary < smallestTooLarge,
   );
-  if (possible.length === 0) return { status: "no_size", reason: "feedback" };
+  if (possible.length === 0) {
+    return { status: "no_size", reason: "feedback", unmeasured };
+  }
 
   const wearable = possible.filter((size) => !size.tooTight).sort(byFit);
   const confirmed = possible
@@ -266,12 +285,14 @@ export function recommendSize(input: SizingInput): SizingResult {
   if (!best) {
     // Larger sizes may exist that the visitor already found too large.
     const reason = said("too_large").length > 0 ? "feedback" : "too_small";
-    return { status: "no_size", reason };
+    return { status: "no_size", reason, unmeasured };
   }
 
-  const isSmallest = scored.every(({ primary }) => primary >= best.primary);
-  if (!confirmed && isSmallest && best.excessive.includes(primary)) {
-    return { status: "no_size", reason: "too_large" };
+  const nextSmaller = scored
+    .filter((size) => size.primary < best.primary)
+    .sort((a, b) => b.primary - a.primary)[0];
+  if (!confirmed && !nextSmaller && best.excessive.includes(primary)) {
+    return { status: "no_size", reason: "too_large", unmeasured };
   }
 
   const other = wearable.find(
@@ -317,18 +338,22 @@ export function recommendSize(input: SizingInput): SizingResult {
       });
     }
     if (best.excessive.length > 0) {
-      limitTo("medium", { code: "uneven", types: best.excessive });
+      limitTo("medium", {
+        code: "uneven",
+        types: best.excessive,
+        smaller: !nextSmaller
+          ? "none"
+          : nextSmaller.tooTight || !possible.includes(nextSmaller)
+            ? "too_tight"
+            : "worse",
+      });
     }
     if (input.stretch === null) limitTo("medium", { code: "stretch_unknown" });
     if (rules.waistHeightUnknown) {
       limitTo("medium", { code: "waist_height_unknown" });
     }
-    const unmeasured = input.sizes.filter((size) => !measured.includes(size));
     if (unmeasured.length > 0) {
-      limitTo("medium", {
-        code: "sizes_without_data",
-        sizes: unmeasured.map(({ label }) => label),
-      });
+      limitTo("medium", { code: "sizes_without_data", sizes: unmeasured });
     }
     const ruledOut = [...said("too_small"), ...said("too_large")];
     if (ruledOut.length > 0) {

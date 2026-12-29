@@ -10,7 +10,7 @@ Brojevi u `src/lib/sizing/rules.ts` su **naša početna procena**. Nisu proveren
 2. **Željena komocija** zavisi od kategorije i nivoa: slim 0, regular 1, relaxed 2, oversized 3. Nivo je prosek kroja komada i tvog željenog kroja. „Closer“ oduzima 0,5, a „Looser“ dodaje 0,5.
 3. **Pretesne veličine otpadaju.** Rastegljivost spušta granicu za 2, 5 ili 10% obima tela, osim kod ramena.
 4. **Najbolja je veličina sa najmanjim prosečnim odstupanjem.** Preusko se računa 1,5 puta strože od preširokog, a tačno nerešen rezultat ide širem komadu.
-5. Ako je i najmanja veličina prevelika, ili najveća pretesna, veličina se ne predlaže.
+5. Ako je i najmanja veličina prevelika, ili najveća pretesna, veličina se ne predlaže. Ako neka veličina nema mere, to se navodi, jer bi baš ona mogla da odgovara.
 
 | Kategorija | Mora da postoji | Poredi se i |
 |---|---|---|

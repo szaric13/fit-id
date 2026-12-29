@@ -1,19 +1,12 @@
 import Link from "next/link";
 import { FindSizeForm } from "@/components/sizing/find-size-form";
 import { FitFeedbackForm } from "@/components/sizing/fit-feedback-form";
-import { namesOf } from "@/components/sizing/reason-text";
+import { namesOf, noSizeText } from "@/components/sizing/reason-text";
 import { SmartSizeResult } from "@/components/sizing/smart-size-result";
 import { Button } from "@/components/ui/button";
 import type { Product } from "@/lib/catalog/queries";
 import { fitOutcomes } from "@/lib/sizing/definitions";
 import type { SizeAdvice } from "@/lib/sizing/queries";
-
-const noSizeText = {
-  too_small: "Even the largest size is likely to be too tight for you.",
-  too_large: "Even the smallest size is likely to be too large for you.",
-  feedback:
-    "Going by what you told us about the sizes you tried, none of them suits you.",
-};
 
 function Advice({ product, advice }: SmartSizePanelProps) {
   const { result, asked, units } = advice;
@@ -49,7 +42,7 @@ function Advice({ product, advice }: SmartSizePanelProps) {
       </>
     );
   }
-  if (result.status === "no_size") return <p>{noSizeText[result.reason]}</p>;
+  if (result.status === "no_size") return <p>{noSizeText(result)}</p>;
 
   const inSize = product.product_variants.filter(
     ({ size_label: label }) => label === result.size,

@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { noSizeText, reasonText } from "../src/components/sizing/reason-text";
+import { measurements } from "../src/lib/fit-profile/definitions";
 import {
   recommendSize,
   type BodyMeasurement,
   type SizeOption,
   type SizingInput,
 } from "../src/lib/sizing/recommend";
+import { sizingRules, type ComparedType } from "../src/lib/sizing/rules";
 import { toSizeOptions } from "../src/lib/sizing/size-options";
 
 const body = (
@@ -174,6 +177,7 @@ test("stretch allows a closer size that a stiff fabric rules out", () => {
   expect(recommendSize({ ...shirt, ...input, stretch: "none" })).toEqual({
     status: "no_size",
     reason: "too_small",
+    unmeasured: [],
   });
   expect(recommended({ ...input, stretch: "medium" }).size).toBe("S");
 });
@@ -182,10 +186,12 @@ test("says so when no size fits", () => {
   expect(recommendSize({ ...shirt, body: body({ chest: 120 }) })).toEqual({
     status: "no_size",
     reason: "too_small",
+    unmeasured: [],
   });
   expect(recommendSize({ ...shirt, body: body({ chest: 70 }) })).toEqual({
     status: "no_size",
     reason: "too_large",
+    unmeasured: [],
   });
 });
 
@@ -271,7 +277,7 @@ test("experience with the same product outranks the rules", () => {
   ]);
   expect(
     recommendSize({ ...shirt, feedback: { M: "too_small", L: "too_large" } }),
-  ).toEqual({ status: "no_size", reason: "feedback" });
+  ).toEqual({ status: "no_size", reason: "feedback", unmeasured: [] });
 });
 
 test("lengths are pointed out but never change the size", () => {
@@ -311,4 +317,99 @@ test("colors that disagree on a measurement leave it unknown", () => {
     { label: "S", measurements: { length: 70 } },
     { label: "M", measurements: { chest: 102, length: 70 } },
   ]);
+});
+
+/** Trousers in three sizes with a waist of 70, 74 and 78 cm. */
+const trouserSizes: SizeOption[] = ["S", "M", "L"].map((label, i) => ({
+  label,
+  measurements: { waist: 70 + 4 * i, hips: 98 + 4 * i, thigh: 60 + 2 * i },
+}));
+
+test("a loose size is explained by what is true of the smaller one", () => {
+  const uneven = (person: Record<string, number>, stretch: "none" | "high") => {
+    const { reasons } = recommended({
+      category: "trousers",
+      stretch,
+      sizes: trouserSizes,
+      body: body({ thigh: 52, ...person }),
+    });
+    const reason = reasons.find(({ code }) => code === "uneven");
+    return reason && reasonText(reason);
+  };
+  expect(uneven({ waist: 73, hips: 80 }, "none")).toBe(
+    "This size is clearly loose at the hips, but a smaller one would be too tight elsewhere.",
+  );
+  // The smaller size can be worn, but the waist would have to stretch a lot.
+  expect(uneven({ waist: 76, hips: 84 }, "high")).toBe(
+    "This size is clearly loose at the hips, but a smaller one suits you less overall.",
+  );
+  expect(uneven({ waist: 69, hips: 75 }, "none")).toBe(
+    "This size is clearly loose at the hips, and we know of no smaller one to compare.",
+  );
+});
+
+test("sizes without measurements are not called too small or too large", () => {
+  const sizes = [...shirtSizes, { label: "XXL", measurements: {} }];
+  const text = (values: Record<string, number>, from = sizes) => {
+    const result = recommendSize({ ...shirt, sizes: from, body: body(values) });
+    if (result.status !== "no_size") throw new Error(result.status);
+    return noSizeText(result);
+  };
+  expect(text({ chest: 120 })).toBe(
+    "Every size that we could compare is likely to be too tight for you. There are no usable measurements for XXL.",
+  );
+  expect(text({ chest: 120 }, shirtSizes)).toBe(
+    "Even the largest size is likely to be too tight for you.",
+  );
+});
+
+test("never asks for a measurement that the store cannot match", () => {
+  const sizes = shirtSizes.map(({ label, measurements: { chest } }) => ({
+    label,
+    measurements: { chest },
+  }));
+  expect(recommended({ sizes, body: body({ chest: 94 }) })).toMatchObject({
+    confidence: "medium",
+    reasons: [{ code: "missing_store", types: ["shoulder_width"] }],
+  });
+  expect(recommendSize({ ...shirt, sizes, body: {} })).toEqual({
+    status: "needs_measurements",
+    missing: ["chest"],
+  });
+});
+
+test("bodies at the ends of the allowed ranges get a sound answer", () => {
+  const categories = ["shirts", "dresses", "trousers", "outerwear"] as const;
+  // Enough sizes for every body, so that there is always one to suggest.
+  const sizes = Array.from({ length: 40 }, (_, i) => ({
+    label: String(i),
+    measurements: {
+      chest: 60 + 4 * i,
+      waist: 45 + 4 * i,
+      hips: 60 + 4 * i,
+      thigh: 30 + 2 * i,
+      neck: 25 + i,
+      shoulder_width: 28 + 1.2 * i,
+    },
+  }));
+  for (const category of categories) {
+    const types = Object.keys(sizingRules[category]!.compare) as ComparedType[];
+    // Every combination of the smallest and the largest allowed values.
+    for (let mix = 0; mix < 2 ** types.length; mix++) {
+      const person = Object.fromEntries(
+        types.map((type, i) => [
+          type,
+          measurements[type][mix & (2 ** i) ? "max" : "min"],
+        ]),
+      );
+      const result = recommended({ category, sizes, body: body(person) });
+      for (const { type, ease } of result.comparisons) {
+        const { minimum } = sizingRules[category]!.compare[type]!;
+        expect(ease).toBeGreaterThanOrEqual(minimum);
+      }
+      for (const reason of result.reasons) {
+        expect(reasonText(reason)).not.toMatch(/undefined|NaN/);
+      }
+    }
+  }
 });

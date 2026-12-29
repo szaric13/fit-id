@@ -8,8 +8,9 @@ done, and add one when real use or a check shows a problem.
 1. **Live mirror, crossed arms.** With long sleeves, skin of the forearm can show for a moment when the arms cross
    quickly in front of the chest.
 2. **Live mirror, raised arm.** An arm high above the head is not always recognized completely.
-3. **Smart Size, unusual bodies.** Add tests for measurements at the ends of the allowed ranges and for incomplete size
-   tables, and check that the explanations still make sense.
+3. **Smart Size, sizes that are not compared.** "Fits well" for a size without measurements is ignored, although an
+   answer should outrank the rules. Sizes with the same width and another length, such as 32/30 and 32/34, count as
+   equal, so the order in the catalog decides. Both change results, so raise `RULES_VERSION`.
 4. **Speed.** Measure loading of the landing page, Explore and the live mirror, and fix the slowest part.
 5. **Error states.** Check what each page shows when the database does not answer, and that a retry works.
 6. **CSV import.** Try files with common mistakes, and make each error message say how to fix the row.
