@@ -101,6 +101,16 @@ test("products without usable data get no invented size", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Find my size" })).toHaveCount(
     0,
   );
+
+  // The visitor's own experience does not need measurements.
+  await panel(page).getByText("Tell us how it fits").click();
+  await page.getByLabel("Size you tried").selectOption("M");
+  await page.getByLabel("How it fits").selectOption("as_expected");
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(suggestedSize(page)).toHaveText("M");
+  await expect(panel(page)).toContainText("You told us that M fits you well.");
+  await expect(panel(page).getByRole("table")).toHaveCount(0);
+
   await page.goto(`/app/explore/${await productId("loafer-01")}`);
   await expect(panel(page)).toContainText("does not cover this category");
 });

@@ -1,11 +1,11 @@
 import type { Category } from "@/lib/catalog/definitions";
 
 /**
- * Smart Size rules, version 2. Every number here is a starting estimate by
+ * Smart Size rules, version 3. Every number here is a starting estimate by
  * FIT ID and has not been validated on real purchases. docs/SMART_SIZE.md
  * explains them. Raise the version whenever a change can alter a result.
  */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 /** Measurements that exist under the same name on the body and the garment. */
 export type ComparedType =

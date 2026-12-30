@@ -1,4 +1,4 @@
-# FIT ID — Smart Size, pravila verzija 2
+# FIT ID — Smart Size, pravila verzija 3
 
 ## Važno ograničenje
 
@@ -20,7 +20,7 @@ Brojevi u `src/lib/sizing/rules.ts` su **naša početna procena**. Nisu proveren
 | Pantalone | struk | kukovi, butina |
 | Obuća | nije podržano | nemamo meru stopala |
 
-Dužina rukava i nogavica ne utiče na veličinu. Samo se prikazuje napomena kada razlika nije uobičajena.
+Dužina rukava i nogavica ne utiče na širinu koja se predlaže. Prikazuje se napomena kada razlika nije uobičajena. Odlučuje samo između veličina iste širine, kao što su 32/30 i 32/34. Ako tvoja dužina nije poznata, to piše uz predlog, a pouzdanost je najviše Medium.
 
 ## Pouzdanost
 
@@ -60,7 +60,7 @@ U verziji 1 struk i kukovi su imali istu težinu, pa je predlog bio 40, sa 8 cm 
 „Tried it on?“ čuva odgovor po veličini i menja predlog **samo za taj proizvod i tog korisnika**:
 
 - „Too small“ odbacuje tu i manje veličine, „Too large“ tu i veće.
-- „Fits well“ ima prednost nad pravilima.
+- „Fits well“ ima prednost nad pravilima, i kada za tu veličinu nema mera komada ili tvojih mera. Tada se prikazuje samo tvoj odgovor, bez poređenja.
 - „Fits differently“ spušta pouzdanost.
 - Isti odgovor na komadu iz garderobe važi jednako, a ima prednost nad odgovorom sa stranice proizvoda.
 

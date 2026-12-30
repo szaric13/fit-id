@@ -32,7 +32,10 @@ function Advice({ product, advice }: SmartSizePanelProps) {
       );
   }
 
-  if (!asked) {
+  // A visitor's own answer needs no comparison, so there is nothing to ask for.
+  const isOwnAnswer =
+    result.status === "recommended" && result.comparisons.length === 0;
+  if (!asked && !isOwnAnswer) {
     return (
       <>
         <p className="mb-5">

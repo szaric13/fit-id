@@ -280,7 +280,7 @@ test("experience with the same product outranks the rules", () => {
   ).toEqual({ status: "no_size", reason: "feedback", unmeasured: [] });
 });
 
-test("lengths are pointed out but never change the size", () => {
+test("lengths are pointed out but never change the width", () => {
   const sizes = shirtSizes.map(({ label, measurements }) => ({
     label,
     measurements: { ...measurements, sleeve_length: 60 },
@@ -412,4 +412,76 @@ test("bodies at the ends of the allowed ranges get a sound answer", () => {
       }
     }
   }
+});
+
+test("an answer counts for a size that cannot be compared", () => {
+  const sizes = [...shirtSizes, { label: "XXL", measurements: {} }];
+  const own = {
+    status: "recommended",
+    size: "XXL",
+    alternative: null,
+    confidence: "high",
+    reasons: [{ code: "you_said_it_fits", size: "XXL" }],
+    comparisons: [],
+    lengthNotes: [],
+  };
+  const feedback = { XXL: "as_expected" } as const;
+  expect(recommendSize({ ...shirt, sizes, feedback })).toEqual(own);
+  // The same without any body measurements, and without any garment data.
+  expect(recommendSize({ ...shirt, sizes, feedback, body: {} })).toEqual(own);
+  expect(
+    recommendSize({ ...shirt, sizes: sizes.slice(-1), feedback }),
+  ).toEqual(own);
+  // A size that can be compared as well still shows its comparison.
+  expect(
+    recommended({ sizes, feedback: { ...feedback, M: "as_expected" } }),
+  ).toMatchObject({ size: "M", comparisons: [{ type: "chest" }, {}] });
+});
+
+test("length decides between sizes of the same width", () => {
+  const sizes = [
+    { label: "32/30", measurements: { waist: 82, inseam: 76 } },
+    { label: "32/32", measurements: { waist: 82, inseam: 81 } },
+    { label: "32/34", measurements: { waist: 82, inseam: 86 } },
+    { label: "34/34", measurements: { waist: 87, inseam: 86 } },
+  ];
+  const trousers = (person: Record<string, number>, from: SizeOption[]) =>
+    recommended({ category: "trousers", sizes: from, body: body(person) });
+
+  for (const from of [sizes, sizes.toReversed()]) {
+    for (const [inseam, size] of [
+      [75, "32/30"],
+      [82, "32/32"],
+      [88, "32/34"],
+    ] as const) {
+      expect(trousers({ waist: 81, inseam }, from).size).toBe(size);
+    }
+    // The waist still matters most, also when a wider size is long enough.
+    expect(trousers({ waist: 81, inseam: 90 }, from).size).toBe("32/34");
+
+    const unknown = trousers({ waist: 81 }, from);
+    expect(unknown.size).toBe("32/30");
+    const reason = unknown.reasons.find(
+      ({ code }) => code === "length_unknown",
+    );
+    expect(reason && reasonText(reason)).toBe(
+      "32/30, 32/32 and 32/34 differ only in length. Add your inseam to choose between them.",
+    );
+  }
+});
+
+test("asks for a length only when it would decide", () => {
+  const asks = (sizes: SizeOption[]) =>
+    codes({ category: "trousers", sizes, body: body({ waist: 81 }) }).includes(
+      "length_unknown",
+    );
+  const size = (label: string, inseam?: number, hips = 104): SizeOption => ({
+    label,
+    measurements: { waist: 82, hips, ...(inseam ? { inseam } : {}) },
+  });
+  expect(asks([size("A", 76), size("B", 86)])).toBe(true);
+  expect(asks([size("A", 76), size("B")])).toBe(false);
+  expect(asks([size("A", 76), size("B", 76)])).toBe(false);
+  // Another cut at the hips, which this visitor has not measured.
+  expect(asks([size("A", 76), size("B", 86, 110)])).toBe(false);
 });

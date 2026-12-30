@@ -7,6 +7,8 @@ const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 export const namesOf = (types: ComparedType[]) =>
   list.format(types.map((type) => measurements[type].label.toLowerCase()));
 
+const lengthNames = { inseam: "inseam", sleeve_length: "arm length" };
+
 const unevenEnding = {
   too_tight: ", but a smaller one would be too tight elsewhere.",
   worse: ", but a smaller one suits you less overall.",
@@ -49,6 +51,8 @@ export function reasonText(reason: Reason): string {
       return `You are between ${list.format(reason.sizes)}.`;
     case "uneven":
       return `This size is clearly loose at the ${namesOf(reason.types)}${unevenEnding[reason.smaller]}`;
+    case "length_unknown":
+      return `${list.format(reason.sizes)} differ only in length. Add your ${lengthNames[reason.type]} to choose between them.`;
     case "stretch_unknown":
       return "The source did not say how much the fabric stretches, so we assumed that it does not.";
     case "waist_height_unknown":

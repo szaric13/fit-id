@@ -1,3 +1,4 @@
+import { compareSizes } from "@/lib/catalog/size-order";
 import type {
   Category,
   cuts,
@@ -79,6 +80,7 @@ export type Reason =
       /** What is wrong with the next smaller size, if one was compared. */
       smaller: "too_tight" | "worse" | "none";
     }
+  | { code: "length_unknown"; type: LengthNote["type"]; sizes: string[] }
   | { code: "stretch_unknown" }
   | { code: "waist_height_unknown" }
   | { code: "you_said_it_fits"; size: string }
@@ -140,6 +142,8 @@ type Scored = {
   excessive: ComparedType[];
   penalty: number;
   comparisons: Comparison[];
+  /** Garment minus body, for each length that both sides know. */
+  lengths: LengthNote[];
 };
 
 function scoreSize(
@@ -188,16 +192,16 @@ function scoreSize(
     excessive,
     penalty: round(penalty / weights),
     comparisons,
+    lengths: compareLengths(size, rules, input.body),
   };
 }
 
-/** Lengths never decide the size. They are only pointed out. */
-function checkLengths(
+function compareLengths(
   { measurements: garment }: SizeOption,
   rules: CategoryRules,
   body: SizingInput["body"],
 ): LengthNote[] {
-  const notes: LengthNote[] = [];
+  const lengths: LengthNote[] = [];
   const { sleeve_length: sleeve, shoulder_width: shoulders } = garment;
   if (
     rules.checkSleeves &&
@@ -209,22 +213,80 @@ function checkLengths(
     // A wide shoulder drops down the arm and makes the sleeve reach further.
     const drop = Math.max(0, (shoulders - body.shoulder_width.value) / 2);
     const difference = round(sleeve + drop - body.arm_length.value);
-    if (difference < -3 || difference > 5) {
-      notes.push({ type: "sleeve_length", difference });
-    }
+    lengths.push({ type: "sleeve_length", difference });
   }
   if (rules.checkInseam && garment.inseam !== undefined && body.inseam) {
     const difference = round(garment.inseam - body.inseam.value);
-    if (difference < -4 || difference > 8) {
-      notes.push({ type: "inseam", difference });
-    }
+    lengths.push({ type: "inseam", difference });
   }
-  return notes;
+  return lengths;
 }
 
-/** Lowest penalty first. An exact tie goes to the looser size. */
+const usualLengths = {
+  sleeve_length: { min: -3, max: 5 },
+  inseam: { min: -4, max: 8 },
+};
+
+/** The lengths worth pointing out. They do not lower the confidence. */
+const unusual = (lengths: LengthNote[]) =>
+  lengths.filter(
+    ({ type, difference }) =>
+      difference < usualLengths[type].min ||
+      difference > usualLengths[type].max,
+  );
+
+const lengthGap = ({ lengths }: Scored) =>
+  lengths.length > 0
+    ? lengths.reduce((sum, { difference }) => sum + Math.abs(difference), 0)
+    : Number.MAX_VALUE;
+
+/**
+ * Lowest penalty first. An exact tie goes to the looser size, and between
+ * sizes of the same width, such as 32/30 and 32/34, to the better length.
+ */
 const byFit = (a: Scored, b: Scored) =>
-  a.penalty - b.penalty || b.primary - a.primary;
+  a.penalty - b.penalty ||
+  b.primary - a.primary ||
+  lengthGap(a) - lengthGap(b) ||
+  compareSizes(a.label, b.label);
+
+/** The body length that would decide between sizes of the same width. */
+function undecidedLength(
+  best: Scored,
+  wearable: Scored[],
+  sizes: SizeOption[],
+  rules: CategoryRules,
+  body: SizingInput["body"],
+): Reason | null {
+  const type = rules.checkInseam
+    ? "inseam"
+    : rules.checkSleeves
+      ? "sleeve_length"
+      : null;
+  if (!type || body[type === "inseam" ? "inseam" : "arm_length"]) return null;
+
+  const widths = Object.keys(rules.compare) as ComparedType[];
+  const { measurements: chosen } = sizes.find(
+    ({ label }) => label === best.label,
+  )!;
+  const sameWidth = sizes.filter(
+    ({ label, measurements }) =>
+      wearable.some((size) => size.label === label) &&
+      widths.every((width) => measurements[width] === chosen[width]),
+  );
+  const lengths = sameWidth.map(({ measurements }) => measurements[type]);
+  // Without a known length for each of them, measuring would not help. How far
+  // a sleeve reaches also depends on the shoulders.
+  if (lengths.includes(undefined) || new Set(lengths).size < 2) return null;
+  if (type === "sleeve_length" && chosen.shoulder_width === undefined) {
+    return null;
+  }
+  return {
+    code: "length_unknown",
+    type,
+    sizes: sameWidth.map(({ label }) => label).sort(compareSizes),
+  };
+}
 
 /**
  * Suggests a size by comparing garment and body measurements. The same input
@@ -239,7 +301,25 @@ export function recommendSize(input: SizingInput): SizingResult {
   const measured = input.sizes.filter(
     ({ measurements }) => measurements[primary] !== undefined,
   );
-  if (measured.length === 0) return { status: "no_garment_data" };
+  // Without a comparison, the visitor's own word is all there is.
+  const byOwnWord = (sizes: SizeOption[]): SizingResult | null => {
+    const size = sizes
+      .filter(({ label }) => feedback[label] === "as_expected")
+      .sort((a, b) => compareSizes(a.label, b.label))[0];
+    if (!size) return null;
+    return {
+      status: "recommended",
+      size: size.label,
+      alternative: null,
+      confidence: "high",
+      reasons: [{ code: "you_said_it_fits", size: size.label }],
+      comparisons: [],
+      lengthNotes: unusual(compareLengths(size, rules, body)),
+    };
+  };
+  if (measured.length === 0) {
+    return byOwnWord(input.sizes) ?? { status: "no_garment_data" };
+  }
 
   const known = Object.keys(compare) as ComparedType[];
   const expected = known.filter((type) => !compare[type]!.optional);
@@ -251,15 +331,19 @@ export function recommendSize(input: SizingInput): SizingResult {
     (type) => !body[type] && inEverySize(type),
   );
   if (!body[primary]) {
-    return { status: "needs_measurements", missing: missingYours };
+    return (
+      byOwnWord(input.sizes) ?? {
+        status: "needs_measurements",
+        missing: missingYours,
+      }
+    );
   }
 
   const types = known.filter((type) => body[type] && inEverySize(type));
   const scored = measured.map((size) => scoreSize(size, types, rules, input));
 
-  const unmeasured = input.sizes
-    .filter((size) => !measured.includes(size))
-    .map(({ label }) => label);
+  const withoutData = input.sizes.filter((size) => !measured.includes(size));
+  const unmeasured = withoutData.map(({ label }) => label);
 
   // The visitor's own experience with this product outranks the rules.
   const said = (outcome: FitOutcome) =>
@@ -273,14 +357,16 @@ export function recommendSize(input: SizingInput): SizingResult {
   const possible = scored.filter(
     (size) => size.primary > largestTooSmall && size.primary < smallestTooLarge,
   );
+  const confirmed = possible
+    .filter(({ label }) => feedback[label] === "as_expected")
+    .sort(byFit)[0];
+  const confirmedWithoutData = confirmed ? null : byOwnWord(withoutData);
+  if (confirmedWithoutData) return confirmedWithoutData;
   if (possible.length === 0) {
     return { status: "no_size", reason: "feedback", unmeasured };
   }
 
   const wearable = possible.filter((size) => !size.tooTight).sort(byFit);
-  const confirmed = possible
-    .filter(({ label }) => feedback[label] === "as_expected")
-    .sort(byFit)[0];
   const best = confirmed ?? wearable[0];
   if (!best) {
     // Larger sizes may exist that the visitor already found too large.
@@ -348,6 +434,14 @@ export function recommendSize(input: SizingInput): SizingResult {
             : "worse",
       });
     }
+    const lengthUnknown = undecidedLength(
+      best,
+      wearable,
+      measured,
+      rules,
+      body,
+    );
+    if (lengthUnknown) limitTo("medium", lengthUnknown);
     if (input.stretch === null) limitTo("medium", { code: "stretch_unknown" });
     if (rules.waistHeightUnknown) {
       limitTo("medium", { code: "waist_height_unknown" });
@@ -383,10 +477,6 @@ export function recommendSize(input: SizingInput): SizingResult {
     confidence,
     reasons,
     comparisons: best.comparisons,
-    lengthNotes: checkLengths(
-      measured.find(({ label }) => label === best.label)!,
-      rules,
-      body,
-    ),
+    lengthNotes: unusual(best.lengths),
   };
 }

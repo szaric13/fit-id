@@ -61,44 +61,51 @@ export function SmartSizeResult({
           </div>
         ) : null}
       </dl>
-      <table className="mt-7 w-full text-left text-sm">
-        <caption className="sr-only">
-          Your measurements next to size {size}, in {unitLabels[units].length}
-        </caption>
-        <thead className="border-b border-foreground/20">
-          <tr>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              {unitLabels[units].length}
-            </th>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              You
-            </th>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              Garment
-            </th>
-            <th scope="col" className="py-2 font-medium">
-              Room
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {comparisons.map(({ type, body, garment, ease, verdict }) => (
-            <tr key={type} className="border-b border-foreground/20 align-top">
-              <th scope="row" className="py-3 pr-3 font-medium">
-                {measurements[type].label}
+      {comparisons.length > 0 ? (
+        <table className="mt-7 w-full text-left text-sm">
+          <caption className="sr-only">
+            Your measurements next to size {size}, in {unitLabels[units].length}
+          </caption>
+          <thead className="border-b border-foreground/20">
+            <tr>
+              <th scope="col" className="py-2 pr-3 font-medium">
+                {unitLabels[units].length}
               </th>
-              <td className="py-3 pr-3">{fromStored(body, "length", units)}</td>
-              <td className="py-3 pr-3">
-                {fromStored(garment, "length", units)}
-              </td>
-              <td className="py-3">
-                {fromStored(ease, "length", units)}
-                <span className="block">{verdictLabels[verdict]}</span>
-              </td>
+              <th scope="col" className="py-2 pr-3 font-medium">
+                You
+              </th>
+              <th scope="col" className="py-2 pr-3 font-medium">
+                Garment
+              </th>
+              <th scope="col" className="py-2 font-medium">
+                Room
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {comparisons.map(({ type, body, garment, ease, verdict }) => (
+              <tr
+                key={type}
+                className="border-b border-foreground/20 align-top"
+              >
+                <th scope="row" className="py-3 pr-3 font-medium">
+                  {measurements[type].label}
+                </th>
+                <td className="py-3 pr-3">
+                  {fromStored(body, "length", units)}
+                </td>
+                <td className="py-3 pr-3">
+                  {fromStored(garment, "length", units)}
+                </td>
+                <td className="py-3">
+                  {fromStored(ease, "length", units)}
+                  <span className="block">{verdictLabels[verdict]}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       {notes.length > 0 ? (
         <ul className="mt-6 grid list-disc gap-2 pl-5 text-sm leading-relaxed">
           {notes.map((note) => (
@@ -107,8 +114,9 @@ export function SmartSizeResult({
         </ul>
       ) : null}
       <p className="mt-6 text-sm leading-relaxed">
-        A suggestion from measurements, not a promise of fit. Confidence says
-        how complete the measurements are.
+        {comparisons.length > 0
+          ? "A suggestion from measurements, not a promise of fit. Confidence says how complete the measurements are."
+          : "This follows your own answer. There was nothing to compare it with."}
       </p>
     </>
   );
