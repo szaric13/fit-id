@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccountPanel } from "@/components/app-shell/account-panel";
 import { AppSidebar } from "@/components/app-shell/app-sidebar";
+import { LoadProblem } from "@/components/app-shell/load-problem";
 import { SkipLink } from "@/components/skip-link";
 import {
   SidebarInset,
@@ -9,12 +10,19 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AuthUnavailableError } from "@/lib/auth/unavailable";
 import { requireUser } from "@/lib/auth/user";
 
 export const metadata: Metadata = { robots: { index: false } };
 
 async function SignedInOnly({ children }: { children: React.ReactNode }) {
-  await requireUser();
+  try {
+    await requireUser();
+  } catch (error) {
+    // error.tsx stands inside this layout, so it cannot catch this one.
+    if (error instanceof AuthUnavailableError) return <LoadProblem />;
+    throw error;
+  }
   return children;
 }
 

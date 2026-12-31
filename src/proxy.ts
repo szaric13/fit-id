@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isAuthUnavailable } from "@/lib/auth/unavailable";
 import { sessionCookieOptions, supabaseConfig } from "@/lib/supabase/config";
 
 /**
@@ -33,8 +34,9 @@ export async function proxy(request: NextRequest) {
         },
       },
     );
-    const { data } = await supabase.auth.getClaims();
-    isSignedIn = Boolean(data?.claims);
+    const { data, error } = await supabase.auth.getClaims();
+    // Without an answer, the page decides. It shows an error and no data.
+    isSignedIn = Boolean(data?.claims) || isAuthUnavailable(error);
   }
 
   if (!isSignedIn) {

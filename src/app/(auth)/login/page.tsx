@@ -15,7 +15,8 @@ async function LoginFormOrRedirect({
 }: Pick<PageProps<"/login">, "searchParams">) {
   const { next: nextParam, code, error } = await searchParams;
   const next = safeRedirectPath(nextParam);
-  if (await getCurrentUser()) redirect(next);
+  // Without an answer about the session, the form still says what is wrong.
+  if (await getCurrentUser().catch(() => null)) redirect(next);
   // Confirmation links of Supabase's standard template end here.
   const notice = code
     ? "Your email is confirmed. Log in to continue."

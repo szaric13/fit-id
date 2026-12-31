@@ -6,7 +6,7 @@
 2. Supabase Auth čuva nalog i lozinku. FIT ID nikada ne upisuje lozinku u svoje tabele ni logove.
 3. Sesija je u `httpOnly` kolačiću, koji JavaScript u browseru ne može da pročita.
 4. `src/proxy.ts` osvežava sesiju i rano preusmerava neprijavljene posetioce.
-5. `requireUser()` u `src/lib/auth/user.ts` donosi konačnu odluku. **Poziva se u svakoj privatnoj stranici, akciji i upitu.**
+5. `requireUser()` u `src/lib/auth/user.ts` donosi konačnu odluku. **Poziva se u svakoj privatnoj stranici, akciji i upitu.** Ako server za prijavu ne odgovori, korisnik se ne smatra odjavljenim: stranica prikazuje grešku i dugme za ponovni pokušaj, bez ikakvih podataka.
 
 ## Odluke
 
