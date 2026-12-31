@@ -94,7 +94,7 @@ Proba u pokretu koristi 3D osobu sa poznatim položajem ruku i kratak snimak ple
 - Osobu sa kapuljačom na glavi model otpozadi može da zameni za prednju stranu, jer ne vidi kosu ni uši.
 - Za pantalone moraju da se vide noge.
 - Jedna osoba u kadru. Dugačka kosa ostaje iza odeće.
-- Prvo pokretanje preuzima oko 35 MB. Posle toga pregledač čuva fajlove.
+- Prvo pokretanje preuzima oko 26 MB (izmereno 31. decembra 2026), od čega 16 MB maska osobe. Na vezi od 20 Mb/s to traje oko 14 sekundi. Posle toga pregledač čuva fajlove.
 - Obuća nije podržana.
 - Okretanje je isprobano na 3D osobi kroz ceo krug i na slikama ljudi otpozadi, ali ne na snimku prave osobe koja se okreće.
 - Isprobano na fotografijama i snimku tri osobe u Chromium pregledaču. Vlasnik je potvrdio da radi i na njegovom telefonu (23. decembar 2026, model nije zabeležen). **Drugi telefoni i Safari još nisu isprobani.**

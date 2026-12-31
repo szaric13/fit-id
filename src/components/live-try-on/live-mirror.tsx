@@ -430,7 +430,7 @@ export function LiveMirror({
         <p role="status" className="mt-4 min-h-6 leading-relaxed">
           {message ??
             (isOn && (loading || fabricLoading)
-              ? "Loading the clothes. The first time this is about 35 MB."
+              ? "Loading the clothes. The first time this is about 26 MB."
               : isOn && hint
                 ? hints[hint]
                 : null)}
