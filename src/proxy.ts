@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthUnavailable } from "@/lib/auth/unavailable";
 import { sessionCookieOptions, supabaseConfig } from "@/lib/supabase/config";
+import { timeLimitedFetch } from "@/lib/supabase/time-limit";
 
 /**
  * Refreshes the session and turns signed-out visitors away early.
@@ -17,6 +18,7 @@ export async function proxy(request: NextRequest) {
       supabaseConfig.anonKey,
       {
         cookieOptions: sessionCookieOptions,
+        global: { fetch: timeLimitedFetch },
         cookies: {
           getAll: () => request.cookies.getAll(),
           setAll: (cookiesToSet, headers) => {

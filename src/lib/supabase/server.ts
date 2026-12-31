@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import type { Database } from "@/lib/supabase/database.types";
 import { sessionCookieOptions, supabaseConfig } from "@/lib/supabase/config";
+import { timeLimitedFetch } from "@/lib/supabase/time-limit";
 
 export async function createClient() {
   if (!supabaseConfig) {
@@ -18,6 +19,7 @@ export async function createClient() {
     supabaseConfig.anonKey,
     {
       cookieOptions: sessionCookieOptions,
+      global: { fetch: timeLimitedFetch },
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll: (cookiesToSet) => {
