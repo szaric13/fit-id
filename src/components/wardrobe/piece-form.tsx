@@ -131,7 +131,8 @@ export function PieceForm({ itemId, product, saved = {} }: PieceFormProps) {
             type="checkbox"
             name="leaveWishlist"
             value="1"
-            defaultChecked
+            // An unticked box sends nothing, so look whether anything was sent.
+            defaultChecked={!state.values || "leaveWishlist" in state.values}
             className="size-5 accent-primary"
           />
           Remove it from my wishlist

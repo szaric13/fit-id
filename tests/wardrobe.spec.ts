@@ -170,7 +170,15 @@ test("pieces keep their name when a product leaves the catalog", async ({
     ).toBeVisible();
     await page.getByRole("link", { name: "Add to wardrobe" }).click();
     await page.getByLabel("Size and color").selectOption("M");
-    await page.getByLabel("Remove it from my wishlist").uncheck();
+    const leavesWishlist = page.getByLabel("Remove it from my wishlist");
+    await leavesWishlist.uncheck();
+    // A failed attempt must not tick the box again.
+    await page.context().setOffline(true);
+    await page.getByRole("button", { name: "Add to wardrobe" }).click();
+    await expect(page.getByText(/We could not finish this/)).toBeVisible();
+    await expect(leavesWishlist).not.toBeChecked();
+    await expect(page.getByLabel("Size and color")).not.toHaveValue("");
+    await page.context().setOffline(false);
     await page.getByRole("button", { name: "Add to wardrobe" }).click();
     await expect(page).toHaveURL("/app/wardrobe");
 
