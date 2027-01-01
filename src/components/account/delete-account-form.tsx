@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { PasswordField } from "@/components/auth/password-field";
 import { CheckboxField } from "@/components/forms/checkbox-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { deleteAccount } from "@/lib/account/actions";
 import { initialFormState } from "@/lib/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function DeleteAccountForm() {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     deleteAccount,
     initialFormState,
   );

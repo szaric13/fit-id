@@ -7,3 +7,13 @@ export type FormState = {
 };
 
 export const initialFormState: FormState = { status: "idle" };
+
+/** The submitted text fields, without the ones React adds. */
+export function textValues(formData: FormData) {
+  return Object.fromEntries(
+    [...formData].filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === "string" && !entry[0].startsWith("$"),
+    ),
+  );
+}

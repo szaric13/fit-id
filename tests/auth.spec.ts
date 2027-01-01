@@ -44,6 +44,17 @@ test("sign-up reports every invalid field", async ({ page }) => {
   await expect(page.getByLabel("Email")).toHaveValue("not-an-email");
 });
 
+test("logging in without a connection keeps the email only", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.context().setOffline(true);
+  await submitLogin(page, "someone@example.com", password);
+  await expect(page.getByText(/We could not finish this/)).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue("someone@example.com");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+});
+
 test("an unconfirmed account cannot log in and can get a new link", async ({
   page,
 }) => {

@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
 import { Heart } from "lucide-react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { passFocusOn } from "@/lib/focus";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { addToWishlist, removeFromWishlist } from "@/lib/wardrobe/actions";
+import { useFormAction } from "@/lib/use-form-action";
 
 /** The form says what it was showing, so a stale page cannot do the reverse. */
 function toggle(previous: FormState, formData: FormData) {
@@ -18,7 +18,7 @@ function toggle(previous: FormState, formData: FormData) {
 type WishlistButtonProps = { productId: string; saved: boolean };
 
 export function WishlistButton({ productId, saved }: WishlistButtonProps) {
-  const [state, action, pending] = useActionState(toggle, initialFormState);
+  const [state, action, pending] = useFormAction(toggle, initialFormState);
 
   return (
     <form ref={passFocusOn} action={action} className="grid gap-2">

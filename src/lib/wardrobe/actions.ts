@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/user";
 import { getProduct } from "@/lib/catalog/queries";
-import { invalid, textValues } from "@/lib/form-errors";
-import type { FormState } from "@/lib/form-state";
+import { invalid } from "@/lib/form-errors";
+import { textValues, type FormState } from "@/lib/form-state";
 import { createClient } from "@/lib/supabase/server";
 import {
   getWardrobeItem,

@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import Link from "next/link";
 import { FormField } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/forms/form-message";
@@ -9,9 +8,10 @@ import { ResendConfirmation } from "@/components/auth/resend-confirmation";
 import { Button } from "@/components/ui/button";
 import { logIn } from "@/lib/auth/actions";
 import { initialAuthState } from "@/lib/auth/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function LoginForm({ next }: { next: string }) {
-  const [state, action, pending] = useActionState(logIn, initialAuthState);
+  const [state, action, pending] = useFormAction(logIn, initialAuthState);
 
   return (
     <div className="grid gap-6">

@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormField } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { requestPasswordReset } from "@/lib/auth/actions";
 import { initialAuthState } from "@/lib/auth/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function ForgotPasswordForm() {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     requestPasswordReset,
     initialAuthState,
   );

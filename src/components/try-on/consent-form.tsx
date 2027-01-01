@@ -1,15 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
 import { CheckboxField } from "@/components/forms/checkbox-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { passFocusOn } from "@/lib/focus";
 import { initialFormState } from "@/lib/form-state";
 import { giveTryOnConsent } from "@/lib/try-on/actions";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function ConsentForm({ consent }: { consent: string }) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     giveTryOnConsent,
     initialFormState,
   );

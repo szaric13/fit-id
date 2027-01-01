@@ -89,6 +89,22 @@ test("saving keeps the keyboard in place and cannot run twice", async ({
   expect(requests).toBe(1);
 });
 
+test("a lost connection does not lose what was typed", async ({ page }) => {
+  await createAccount(page);
+  await page.getByLabel("Name").fill("Mila");
+  await page.getByLabel("Preferred fit").selectOption("slim");
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText(/We could not finish this/)).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Mila");
+  await expect(page.getByLabel("Preferred fit")).toHaveValue("slim");
+
+  await page.context().setOffline(false);
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Mila");
+});
+
 test("switching units converts what is shown, not what is stored", async ({
   page,
 }) => {

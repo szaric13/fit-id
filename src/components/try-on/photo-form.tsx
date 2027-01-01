@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { CameraCapture } from "@/components/try-on/camera-capture";
 import { Button } from "@/components/ui/button";
@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { initialFormState } from "@/lib/form-state";
 import { savePhoto } from "@/lib/try-on/actions";
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from "@/lib/try-on/definitions";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function PhotoForm({ replaces }: { replaces: boolean }) {
-  const [state, action, pending] = useActionState(savePhoto, initialFormState);
+  const [state, action, pending] = useFormAction(savePhoto, initialFormState);
   // Checked here too, because the server cuts off much larger uploads.
   const [tooLarge, setTooLarge] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);

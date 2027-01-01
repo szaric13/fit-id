@@ -1,15 +1,5 @@
 import { z } from "zod";
-import type { FormState } from "@/lib/form-state";
-
-/** The submitted text fields, without the ones React adds. */
-export function textValues(formData: FormData) {
-  return Object.fromEntries(
-    [...formData].filter(
-      (entry): entry is [string, string] =>
-        typeof entry[1] === "string" && !entry[0].startsWith("$"),
-    ),
-  );
-}
+import { textValues, type FormState } from "@/lib/form-state";
 
 export function invalid(error: z.ZodError, formData: FormData): FormState {
   return {

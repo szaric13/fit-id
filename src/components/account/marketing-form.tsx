@@ -1,13 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { setMarketingConsent } from "@/lib/account/actions";
 import { initialFormState } from "@/lib/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function MarketingForm({ granted }: { granted: boolean }) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     setMarketingConsent,
     initialFormState,
   );

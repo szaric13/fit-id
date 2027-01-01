@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useId, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { passFocusOn } from "@/lib/focus";
 import { initialFormState, type FormState } from "@/lib/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 type ConfirmFormProps = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
@@ -25,7 +26,7 @@ export function ConfirmForm({
   const questionId = useId();
   const [asking, setAsking] = useState(false);
   const [kept, setKept] = useState(false);
-  const [state, formAction, pending] = useActionState(action, initialFormState);
+  const [state, formAction, pending] = useFormAction(action, initialFormState);
 
   if (!asking) {
     return (

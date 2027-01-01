@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import Link from "next/link";
 import { FormField } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/forms/form-message";
@@ -10,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { signUp } from "@/lib/auth/actions";
 import { initialAuthState } from "@/lib/auth/form-state";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/validation";
+import { useFormAction } from "@/lib/use-form-action";
 
 const checkboxClass = "mt-0.5 size-5 shrink-0 accent-primary";
 
 export function SignUpForm() {
-  const [state, action, pending] = useActionState(signUp, initialAuthState);
+  const [state, action, pending] = useFormAction(signUp, initialAuthState);
 
   if (state.status === "success" && state.email) {
     return (

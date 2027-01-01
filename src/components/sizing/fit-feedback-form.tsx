@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
@@ -9,6 +8,7 @@ import { initialFormState, type FormState } from "@/lib/form-state";
 import { removeFitFeedback, saveFitFeedback } from "@/lib/sizing/actions";
 import { fitOutcomes } from "@/lib/sizing/definitions";
 import type { FitOutcome } from "@/lib/sizing/recommend";
+import { useFormAction } from "@/lib/use-form-action";
 
 type FitFeedbackFormProps = {
   productId: string;
@@ -28,7 +28,7 @@ export function FitFeedbackForm({
   sizes,
   feedback,
 }: FitFeedbackFormProps) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     saveOrRemove,
     initialFormState,
   );

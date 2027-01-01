@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormField } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SelectField } from "@/components/forms/select-field";
@@ -13,9 +12,10 @@ import {
 import type { FitProfile } from "@/lib/fit-profile/queries";
 import { fromStored, unitLabels } from "@/lib/fit-profile/units";
 import { initialFormState } from "@/lib/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function ProfileForm({ profile }: { profile: FitProfile }) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     saveProfile,
     initialFormState,
   );

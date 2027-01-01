@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { saveUnits } from "@/lib/fit-profile/actions";
 import type { UnitSystem } from "@/lib/fit-profile/units";
 import { initialFormState } from "@/lib/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 const choices: { value: UnitSystem; label: string }[] = [
   { value: "metric", label: "cm, kg" },
@@ -13,7 +13,7 @@ const choices: { value: UnitSystem; label: string }[] = [
 ];
 
 export function UnitsForm({ units }: { units: UnitSystem }) {
-  const [state, action, pending] = useActionState(saveUnits, initialFormState);
+  const [state, action, pending] = useFormAction(saveUnits, initialFormState);
 
   return (
     <form action={action}>

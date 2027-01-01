@@ -1,15 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { PasswordField } from "@/components/auth/password-field";
 import { Button } from "@/components/ui/button";
 import { changePassword } from "@/lib/auth/actions";
 import { initialAuthState } from "@/lib/auth/form-state";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/validation";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function ChangePasswordForm() {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     changePassword,
     initialAuthState,
   );

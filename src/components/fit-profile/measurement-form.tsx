@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormField } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SelectField } from "@/components/forms/select-field";
@@ -19,6 +18,7 @@ import {
 } from "@/lib/fit-profile/units";
 import { passFocusOn } from "@/lib/focus";
 import { initialFormState, type FormState } from "@/lib/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 type MeasurementFormProps = {
   type: MeasurementType;
@@ -34,7 +34,7 @@ function saveOrDelete(previous: FormState, formData: FormData) {
 }
 
 export function MeasurementForm({ type, units, saved }: MeasurementFormProps) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     saveOrDelete,
     initialFormState,
   );

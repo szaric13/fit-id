@@ -1,15 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
 import { PasswordField } from "@/components/auth/password-field";
 import { FormField } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { changeEmail } from "@/lib/account/actions";
 import { initialFormState } from "@/lib/form-state";
+import { useFormAction } from "@/lib/use-form-action";
 
 export function ChangeEmailForm() {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     changeEmail,
     initialFormState,
   );

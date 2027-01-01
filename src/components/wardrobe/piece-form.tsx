@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormField } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SelectField } from "@/components/forms/select-field";
@@ -13,6 +12,7 @@ import {
   wardrobeCategories,
   wardrobeStatuses,
 } from "@/lib/wardrobe/definitions";
+import { useFormAction } from "@/lib/use-form-action";
 
 type PieceFormProps = {
   /** Set when an existing piece is edited. */
@@ -27,7 +27,7 @@ type PieceFormProps = {
 };
 
 export function PieceForm({ itemId, product, saved = {} }: PieceFormProps) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useFormAction(
     saveWardrobeItem,
     initialFormState,
   );
