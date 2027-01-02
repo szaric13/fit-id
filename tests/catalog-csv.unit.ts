@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { parseCatalogCsv } from "../src/lib/catalog/csv";
+import { decodeCsv, parseCatalogCsv } from "../src/lib/catalog/csv";
 import { exploreHref, parseFilters } from "../src/lib/catalog/filters";
 import { compareSizes } from "../src/lib/catalog/size-order";
 
@@ -107,20 +107,99 @@ test("reports rows that contradict each other", () => {
     ),
   ).map(({ line, message }) => `${line}: ${message}`);
   expect(messages).toEqual([
-    '3: repeats sku "a" from line 2',
-    '4: describes product "p1" differently than line 2',
-    "5: market must be RS in every row",
+    '3: repeats sku "a" from line 2. Each size and color needs its own.',
+    '4: describes product "p1" differently than line 2. Use the same name, or another external_id.',
+    "5: market must be RS in every row, so use one file per market",
   ]);
 });
 
 test("reports unusable headers and files", () => {
   expect(errorsOf(csv({ chest: "97" }))[0].message).toBe(
-    'Unknown column "chest".',
+    'Unknown column "chest". Did you mean "chest_cm"?',
   );
   expect(errorsOf("name,size\nShirt,M")[0].message).toContain("Missing column");
   expect(errorsOf("")[0].message).toBe("The file has no products.");
   expect(errorsOf('a,b\n"1,2')[0].message).toContain("Not a valid CSV");
-  expect(errorsOf("a,b\n1,2,3")[0].message).toContain("Not a valid CSV");
+  expect(errorsOf(`${csv({})},x`)).toEqual([
+    { line: 2, message: expect.stringContaining("has 8 cells instead of 7") },
+  ]);
+  expect(errorsOf(csv({}).replace(',"M"', ""))[0].message).toContain(
+    "has 6 cells instead of 7",
+  );
+});
+
+test("reads what spreadsheets save", () => {
+  const rows = [
+    ["external_id", "Market", "name", "category", "department", "sku", "size"],
+    ["p1", "rs", "Košulja, bela", "T-Shirts", "Women", "p1-m", "M"],
+  ];
+  const expected = parseCatalogCsv(
+    csv({
+      name: "Košulja, bela",
+      category: "tshirts",
+      department: "women",
+    }),
+  );
+  expect(expected.ok).toBe(true);
+  for (const separator of [";", "\t"]) {
+    const lines = rows.map((cells) => cells.join(separator));
+    expect(parseCatalogCsv(lines.join("\r\n"))).toEqual(expected);
+    // Empty rows and columns that were used once and cleared.
+    const padded = [...lines.map((line) => line + separator.repeat(2))];
+    const blank = separator.repeat(8);
+    expect(parseCatalogCsv([...padded, blank, blank].join("\n"))).toEqual(
+      expected,
+    );
+  }
+});
+
+test("a value in a column without a name is not dropped", () => {
+  const [header, row] = csv({}).split("\n");
+  expect(errorsOf(`${header},\n${row},96`)).toEqual([
+    { line: 2, message: "column 8 has no name in the first line" },
+  ]);
+});
+
+test("refuses files that would lose letters", () => {
+  const decoded = (content: Uint8Array) => {
+    const result = decodeCsv(content);
+    return result.ok ? result.content : result.message;
+  };
+  expect(decoded(Buffer.from("Košulja"))).toBe("Košulja");
+  // The way Excel saves a plain CSV on a Serbian computer, where 0x9A is š.
+  expect(decoded(Buffer.from([0x4b, 0x6f, 0x9a]))).toContain("not in UTF-8");
+  expect(decoded(Buffer.from("\uFEFFa,b", "utf16le"))).toContain("UTF-8");
+  expect(decoded(Buffer.from("PK\x03\x04"))).toContain("Excel workbook");
+  expect(errorsOf(csv({ name: "Ko\uFFFDulja" }))[0].message).toContain(
+    "letters that were lost",
+  );
+});
+
+test("widths that were measured flat are not taken for girths", () => {
+  expect(errorsOf(csv({ chest_cm: "48", length_cm: "48" }))).toEqual([
+    {
+      line: 2,
+      message: expect.stringMatching(/^chest_cm .*multiply it by 2.*"48"/),
+    },
+  ]);
+  expect(errorsOf(csv({ chest_cm: "96", waist_cm: "60" }))).toEqual([]);
+});
+
+test("the same size and color cannot be listed twice", () => {
+  expect(
+    errorsOf(
+      csv(
+        { sku: "a", color: "Black" },
+        { sku: "b", color: "White" },
+        { sku: "c", color: "Black" },
+      ),
+    ),
+  ).toEqual([
+    {
+      line: 4,
+      message: expect.stringContaining('repeats size "M" in Black from line 2'),
+    },
+  ]);
 });
 
 test("the demo files are valid", () => {

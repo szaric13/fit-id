@@ -1,4 +1,4 @@
-import { parse } from "csv-parse/sync";
+import { CsvError as ParseError, parse } from "csv-parse/sync";
 import { z } from "zod";
 // Relative import with an extension: the import command runs in plain Node.
 import {
@@ -26,10 +26,19 @@ const text = (max: number) =>
     .min(1, "is required")
     .max(max, `must be at most ${max} characters`);
 
+/** Ignores how a word is written, so "In stock" is read as "in_stock". */
+const plain = (value: string) => value.toLowerCase().replace(/[\s_-]/g, "");
+
 const choice = <T extends object>(options: T) =>
-  z.enum(keysOf(options), {
-    error: `must be one of: ${Object.keys(options).join(", ")}`,
-  });
+  z.preprocess(
+    (value) =>
+      Object.keys(options).find(
+        (key) => plain(key) === plain(String(value ?? "")),
+      ) ?? value,
+    z.enum(keysOf(options), {
+      error: `must be one of: ${Object.keys(options).join(", ")}`,
+    }),
+  );
 
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess(emptyToNull, schema.nullable());
@@ -47,8 +56,22 @@ const decimal = (message: string) =>
     .transform(Number);
 
 const centimetres = decimal(
-  "must be centimetres with a decimal point, such as 97.5",
-).refine((value) => value >= 5 && value <= 300, "must be from 5 to 300 cm");
+  "must be centimetres with a decimal point and without a unit, such as 97.5",
+).refine(
+  (value) => value >= 5 && value <= 300,
+  "must be from 5 to 300 cm, so check that it is not in millimetres",
+);
+
+/**
+ * No adult garment is narrower than this all the way around. A smaller number
+ * was almost certainly measured across a garment that lies flat.
+ */
+const smallestGirths: Partial<Record<GarmentMeasurement, number>> = {
+  chest: 60,
+  waist: 45,
+  hips: 60,
+  thigh: 30,
+};
 
 const productColumns = {
   external_id: text(100),
@@ -81,8 +104,15 @@ const variantColumns = {
   sku: text(100),
   size: text(20),
   color: optional(text(50)),
-  price: optional(decimal("must be a number such as 4990 or 49.90")),
-  currency: optional(text(3)),
+  price: optional(
+    decimal(
+      "must be a number without a currency or thousands separator, such as 4990 or 49.90",
+    ),
+  ),
+  currency: z.preprocess(
+    (value) => (typeof value === "string" ? value.toUpperCase() : value),
+    optional(text(3)),
+  ),
   // An empty cell means the source said nothing, which is not "in stock".
   availability: z.preprocess(
     (value) => emptyToNull(value) ?? "unknown",
@@ -110,6 +140,15 @@ const rowSchema = z
     if (row.currency !== null && row.currency !== currency) {
       report("currency", `must be ${currency} for market ${row.market}`);
     }
+    for (const [type, smallest] of Object.entries(smallestGirths)) {
+      const value = row[`${type as GarmentMeasurement}_cm`];
+      if (value !== null && value < smallest) {
+        report(
+          `${type}_cm`,
+          "is too small for the full way around, so multiply it by 2 if the garment was measured flat",
+        );
+      }
+    }
     if (row.image_url === null && row.image_try_on === "yes") {
       report("image_try_on", "needs an image_url");
     }
@@ -134,6 +173,9 @@ const requiredColumns = [
   "size",
 ];
 const knownColumns = Object.keys(rowSchema.shape);
+const productKeys = Object.keys(
+  productColumns,
+) as (keyof typeof productColumns)[];
 
 export type CatalogVariant = {
   sku: string;
@@ -175,6 +217,14 @@ export type CatalogCsv =
 
 const failed = (...errors: CsvError[]): CatalogCsv => ({ ok: false, errors });
 
+/** The known column that a wrong name most likely stands for. */
+function similarColumn(column: string) {
+  const name = plain(column);
+  return knownColumns.find(
+    (known) => name.length > 2 && plain(known).startsWith(name),
+  );
+}
+
 function checkHeader(header: string[]) {
   const errors: string[] = [];
   for (const column of requiredColumns) {
@@ -182,15 +232,53 @@ function checkHeader(header: string[]) {
   }
   // A misspelled column would otherwise be dropped without anyone noticing.
   for (const column of header) {
-    if (!knownColumns.includes(column)) {
-      errors.push(`Unknown column "${column}".`);
-    }
+    if (!column || knownColumns.includes(column)) continue;
+    const similar = similarColumn(column);
+    errors.push(
+      `Unknown column "${column}". ${similar ? `Did you mean "${similar}"?` : "Remove it or correct its name."}`,
+    );
   }
-  if (new Set(header).size !== header.length) {
+  const named = header.filter(Boolean);
+  if (new Set(named).size !== named.length) {
     errors.push("A column appears more than once.");
   }
   return errors;
 }
+
+/** Excel separates cells by what the language of the computer prefers. */
+function findDelimiter(content: string) {
+  const [firstLine] = content.split("\n", 1);
+  const columnsWith = (delimiter: string) =>
+    firstLine.split(delimiter).length;
+  return [",", ";", "\t"].reduce((best, delimiter) =>
+    columnsWith(delimiter) > columnsWith(best) ? delimiter : best,
+  );
+}
+
+const SAVE_AS = 'In Excel, choose "Save As" and then "CSV UTF-8".';
+
+/** Reads the bytes of a file, and refuses those that would lose letters. */
+export function decodeCsv(
+  bytes: Uint8Array,
+): { ok: true; content: string } | { ok: false; message: string } {
+  // Every Excel workbook is a zip file, which starts with these letters.
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03) {
+    return { ok: false, message: `This is an Excel workbook. ${SAVE_AS}` };
+  }
+  try {
+    const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { ok: true, content };
+  } catch {
+    return {
+      ok: false,
+      message: `The file is not in UTF-8, so letters such as š and ž would be lost. ${SAVE_AS}`,
+    };
+  }
+}
+
+/** Says what was found, because the line alone can hold thirty cells. */
+const found = (value: string | undefined) =>
+  value?.trim() ? ` (found "${value.trim().slice(0, 60)}")` : "";
 
 function toProduct(row: Row): CatalogProduct {
   return {
@@ -247,16 +335,21 @@ export function parseCatalogCsv(content: string): CatalogCsv {
   try {
     records = parse(content, {
       bom: true,
+      delimiter: findDelimiter(content),
+      // Spreadsheets leave empty rows behind, with a separator in each.
       skip_empty_lines: true,
+      skip_records_with_empty_values: true,
+      // Checked below, where the message can say what to do.
+      relax_column_count: true,
       // The line number travels with each row as its first cell.
       on_record: (cells: string[], { lines }) => [String(lines), ...cells],
     });
   } catch (error) {
-    const line = (error as { lines?: number }).lines ?? 1;
-    return failed({
-      line,
-      message: `Not a valid CSV: ${(error as Error).message}`,
-    });
+    const { code, lines } = error as ParseError & { lines?: number };
+    const message = code?.includes("QUOTE")
+      ? 'a quotation mark is in the wrong place. Put the whole cell in quotes and double the ones inside, such as "Shirt ""A""".'
+      : (error as Error).message;
+    return failed({ line: lines ?? 1, message: `Not a valid CSV: ${message}` });
   }
 
   const [first, ...rows] = records;
@@ -269,7 +362,7 @@ export function parseCatalogCsv(content: string): CatalogCsv {
       message: `Use at most ${MAX_ROWS} rows per file.`,
     });
   }
-  const header = first.slice(1).map((cell) => cell.trim());
+  const header = first.slice(1).map((cell) => cell.trim().toLowerCase());
   const headerErrors = checkHeader(header);
   if (headerErrors.length > 0) {
     return failed(...headerErrors.map((message) => ({ line: 1, message })));
@@ -278,23 +371,44 @@ export function parseCatalogCsv(content: string): CatalogCsv {
   const errors: CsvError[] = [];
   const products = new Map<
     string,
-    { line: number; details: string; product: CatalogProduct }
+    { line: number; row: Row; product: CatalogProduct }
   >();
   const skus = new Map<string, number>();
+  const sizes = new Map<string, number>();
   let market: Market | undefined;
 
   for (const [lineCell, ...cells] of rows) {
     const line = Number(lineCell);
+    const report = (message: string) => errors.push({ line, message });
+    const extra = cells.findIndex((cell, i) => !header[i] && cell.trim());
+    if (cells.length < header.length || extra >= 0) {
+      report(
+        cells.length === header.length
+          ? `column ${extra + 1} has no name in the first line`
+          : `has ${cells.length} cells instead of ${header.length}. Put text that contains a separator in quotes, and write numbers with a decimal point.`,
+      );
+      continue;
+    }
+    if (cells.some((cell) => cell.includes("\uFFFD"))) {
+      report(
+        `contains letters that were lost when the file was saved. ${SAVE_AS}`,
+      );
+      continue;
+    }
     const blank = Object.fromEntries(
       knownColumns.map((column) => [column, ""]),
     );
-    const parsed = rowSchema.safeParse({
+    const values: Record<string, string> = {
       ...blank,
-      ...Object.fromEntries(header.map((column, i) => [column, cells[i]])),
-    });
+      ...Object.fromEntries(
+        header.flatMap((column, i) => (column ? [[column, cells[i]]] : [])),
+      ),
+    };
+    const parsed = rowSchema.safeParse(values);
     if (!parsed.success) {
       for (const { path, message } of parsed.error.issues) {
-        errors.push({ line, message: `${path.join(".")} ${message}` });
+        const column = path.join(".");
+        report(`${column} ${message}${found(values[column])}`);
       }
       continue;
     }
@@ -302,32 +416,42 @@ export function parseCatalogCsv(content: string): CatalogCsv {
 
     market ??= row.market;
     if (row.market !== market) {
-      errors.push({ line, message: `market must be ${market} in every row` });
+      report(
+        `market must be ${market} in every row, so use one file per market`,
+      );
     }
 
-    const product = toProduct(row);
-    const details = JSON.stringify(product);
     const known = products.get(row.external_id);
-    if (known && known.details !== details) {
-      errors.push({
-        line,
-        message: `describes product "${row.external_id}" differently than line ${known.line}`,
-      });
+    const different = known
+      ? productKeys.filter((key) => known.row[key] !== row[key])
+      : [];
+    if (known && different.length > 0) {
+      report(
+        `describes product "${row.external_id}" differently than line ${known.line}. Use the same ${different.join(", ")}, or another external_id.`,
+      );
       continue;
     }
-    const entry = known ?? { line, details, product };
+    const entry = known ?? { line, row, product: toProduct(row) };
     products.set(row.external_id, entry);
 
     const skuKey = JSON.stringify([row.external_id, row.sku]);
-    const earlier = skus.get(skuKey);
-    if (earlier) {
-      errors.push({
-        line,
-        message: `repeats sku "${row.sku}" from line ${earlier}`,
-      });
+    const sameSku = skus.get(skuKey);
+    if (sameSku) {
+      report(
+        `repeats sku "${row.sku}" from line ${sameSku}. Each size and color needs its own.`,
+      );
       continue;
     }
     skus.set(skuKey, line);
+    const sizeKey = JSON.stringify([row.external_id, row.size, row.color]);
+    const sameSize = sizes.get(sizeKey);
+    if (sameSize) {
+      report(
+        `repeats size "${row.size}"${row.color ? ` in ${row.color}` : ""} from line ${sameSize}. Remove one of them, or correct the size or color.`,
+      );
+      continue;
+    }
+    sizes.set(sizeKey, line);
     entry.product.variants.push(toVariant(row, entry.product.variants.length));
   }
 

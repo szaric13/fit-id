@@ -25,12 +25,14 @@ npm run catalog:import -- demo-atelier data/demo/demo-atelier-rs.csv --dry-run
 
 - Bez `--dry-run` podaci se upisuju. Isti fajl može da se uveze više puta bez duplikata.
 - `--complete` znači da je fajl ceo katalog brenda za to tržište. Proizvodi kojih nema u fajlu se sakrivaju, ali se ne brišu.
-- Bilo koja greška zaustavlja ceo uvoz. Ispisuju se broj reda i razlog.
+- Bilo koja greška zaustavlja ceo uvoz. Ispisuju se broj reda, razlog i šta treba ispraviti.
 - Tabela `sync_jobs` čuva uspešne uvoze i one koje je baza odbila. Greške u samom fajlu se samo ispisuju.
 
 ## Format
 
-Jedan red je jedna veličina u jednoj boji. Jedan fajl je jedno tržište.
+Jedan red je jedna veličina u jednoj boji, i ista kombinacija ne sme da se ponovi. Jedan fajl je jedno tržište.
+
+Iz Excel-a se fajl čuva kao **CSV UTF-8**. Običan CSV gubi slova č, ć, š, ž i đ, pa se odbija. Kolone mogu da budu razdvojene zarezom, tačka-zarezom ili tabulatorom, a brojevi se pišu sa decimalnom tačkom.
 
 | Kolone | Pravilo |
 |---|---|
@@ -42,7 +44,7 @@ Jedan red je jedna veličina u jednoj boji. Jedan fajl je jedno tržište.
 | `image_try_on` | `yes` samo ako je prodavnica dozvolila i AI obradu slike; prazno znači `no` |
 | `chest_cm`, `waist_cm`, `hips_cm`, `shoulder_width_cm`, `sleeve_length_cm`, `neck_cm`, `inseam_cm`, `thigh_cm`, `length_cm` | Samo ako ih je prodavnica dostavila |
 
-**Obimi su pun krug.** Ako prodavnica meri odeću položenu na ravno, širinu grudi, struka, kukova i butine treba prethodno pomnožiti sa dva.
+**Obimi su pun krug.** Ako prodavnica meri odeću položenu na ravno, širinu grudi, struka, kukova i butine treba prethodno pomnožiti sa dva. Uvoz odbija grudi i kukove ispod 60 cm, struk ispod 45 i butinu ispod 30, jer su to gotovo sigurno mere položenog komada. Veće položene mere ne može da prepozna, pa fajl treba pregledati.
 
 Dozvoljene vrednosti su u `src/lib/catalog/definitions.ts`.
 

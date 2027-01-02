@@ -10,7 +10,7 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
-import { parseCatalogCsv } from "../src/lib/catalog/csv.ts";
+import { decodeCsv, parseCatalogCsv } from "../src/lib/catalog/csv.ts";
 import type { Database } from "../src/lib/supabase/database.types.ts";
 
 const MAX_REPORTED_ERRORS = 50;
@@ -34,10 +34,10 @@ if (!brand || !file || positionals.length > 2) {
   );
 }
 
-const content = await readFile(file, "utf8").catch(() =>
-  stop(`Cannot read ${file}.`),
-);
-const catalog = parseCatalogCsv(content);
+const bytes = await readFile(file).catch(() => stop(`Cannot read ${file}.`));
+const decoded = decodeCsv(bytes);
+if (!decoded.ok) stop(`${decoded.message} Nothing was imported.`);
+const catalog = parseCatalogCsv(decoded.content);
 if (!catalog.ok) {
   for (const { line, message } of catalog.errors.slice(
     0,
